@@ -2,8 +2,9 @@ import json
 import logging
 
 from django.http import Http404, JsonResponse
-from django.shortcuts import render
-
+from django.shortcuts import render, get_object_or_404
+from django.views.decorators.http import require_POST
+from inventario.models import MovimientoCredito
 from inventario.services.credito_service import CreditoService
 from inventario.views.credito_Views import (
     generar_pdf_corte_saldo,
@@ -75,3 +76,43 @@ def mi_credito_pdf(request):
 def mi_credito_corte(request):
     cliente = _cliente_de(request)
     return generar_pdf_corte_saldo(cliente)
+
+def mi_credito_obtener_movimiento(request, id):
+    """Datos de UN cargo del cliente, para llenar el modal de edición."""
+    cliente = _cliente_de(request)
+    movimiento = get_object_or_404(
+        MovimientoCredito, id=id, cliente=cliente, tipo='CARGO', cancelado=False
+    )
+    productos = [
+        {
+            "concepto": item.get("concepto", ""),
+            "cantidad": item.get("cantidad", 1),
+            "precio": item.get("precio", 0),
+            "bloqueado": bool(item.get("producto_id")),
+        }
+        for item in (movimiento.productos_json or [])
+    ]
+    return JsonResponse({"movimiento": {"id": movimiento.id, "productos": productos}})
+
+
+@require_POST
+def mi_credito_editar_movimiento(request, id):
+    cliente = _cliente_de(request)
+    try:
+        data = json.loads(request.body)
+        CreditoService.editar_cargo_cliente(
+            movimiento_id=id,
+            cliente=cliente,
+            cambios=data.get("productos"),
+        )
+        return JsonResponse({"estado": "ok"})
+    except MovimientoCredito.DoesNotExist:
+        return JsonResponse({"estado": "error", "mensaje": "Cargo no encontrado."}, status=404)
+    except json.JSONDecodeError:
+        return JsonResponse({"estado": "error", "mensaje": "Datos inválidos."}, status=400)
+    except ValueError as e:
+        return JsonResponse({"estado": "error", "mensaje": str(e)}, status=400)
+    except Exception:
+        logger.exception("Error al editar cargo desde el portal")
+        return JsonResponse({"estado": "error", "mensaje": "Ocurrió un error inesperado."}, status=500)
+

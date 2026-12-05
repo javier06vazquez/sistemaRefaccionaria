@@ -230,7 +230,7 @@ def generar_pdf_detalle_credito(cliente):
     })
 
     response = HttpResponse(content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="credito_{cliente.nombre}.pdf"'
+    response['Content-Disposition'] = f'inline; filename="credito_{cliente.nombre}.pdf"'
     pisa.CreatePDF(html, dest=response)
     return response
 

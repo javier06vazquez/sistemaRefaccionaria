@@ -13,7 +13,7 @@
       <span><i class="fas fa-user-tie text-primary"></i> {{ cliente.nombre }}</span>
       <div class="d-flex flex-wrap align-items-center">
           <a href="{% if es_portal %}{% url 'inventario:mi_credito_pdf' %}{% else %}{% url 'inventario:detalle_cliente_credito_pdf' cliente.id %}{% endif %}"
-            class="btn btn-primary btn-sm mr-3 mb-2">
+            target="_blank" class="btn btn-primary btn-sm mr-3 mb-2">
               <i class="bi bi-file-earmark-pdf-fill mr-1"></i>
               Estado de Cuenta
           </a>
@@ -63,7 +63,7 @@
               <th>Cargo</th>
               <th>Abono</th>
               <th>Saldo</th>
-              {% if not es_portal %}<th>ACCIONES</th>{% endif %}
+              <th>ACCIONES</th>
             </tr>
           </thead>
           <tbody>
@@ -79,39 +79,46 @@
                 {% else %}
                 {{ m.concepto|default:"—" }}
                 {% endif %}
-                {% if m.cancelado %}<span class="badge bg-secondary ms-1">Cancelado</span>{% endif %}
+                {% if m.cancelado %}<span class="badge badge-secondary ml-1">Cancelado</span>{% endif %}
               </td>
               <td class="text-center text-danger">{{ m.cargo|default:"—"|intcomma }}</td>
               <td class="text-center text-success">{{ m.abono|default:"—"|intcomma }}</td>
-              <td class="text-center fw-bold">${{ m.saldo|intcomma }}</td>
-              {% if not es_portal %}
+              <td class="text-center font-weight-bold">${{ m.saldo|intcomma }}</td>
               <td class="text-center">
-                {% if m.tipo == 'CARGO' %}
-                <a href="{% url 'inventario:nota_credito_pdf' m.id %}" target="_blank" class="btn btn-primary btn-sm me-1"
-                  title="Imprimir nota">
-                  <i class="fas fa-print"></i> Imprimir
-                </a>
-                {% endif %}
-              
-                {% if m.tipo == 'CARGO' and not m.cancelado %}
-                <button type="button" class="btn btn-outline-primary btn-sm me-1" onclick="editarMovimiento({{ m.id }})"
-                  title="Editar">
-                  <i class="fas fa-edit"></i>
-                </button>
-                {% endif %}
-              
-                {% if not m.cancelado %}
-                <button type="button" class="btn btn-danger btn-sm" onclick="cancelarMovimiento({{ m.id }})"
-                  title="Cancelar movimiento">
-                  <i class="fas fa-times-circle"></i> Cancelar
-                </button>
+                {% if es_portal %}
+                  {% if m.tipo == 'CARGO' and not m.cancelado and m.productos %}
+                  <button type="button" class="btn btn-outline-primary btn-sm"
+                    onclick="editarMovimiento({{ m.id }})" title="Editar">
+                    <i class="fas fa-edit"></i> Editar
+                  </button>
+                  {% endif %}
+                {% else %}
+                  {% if m.tipo == 'CARGO' %}
+                  <a href="{% url 'inventario:nota_credito_pdf' m.id %}" target="_blank" class="btn btn-primary btn-sm mr-1"
+                    title="Imprimir nota">
+                    <i class="fas fa-print"></i> Imprimir
+                  </a>
+                  {% endif %}
+
+                  {% if m.tipo == 'CARGO' and not m.cancelado %}
+                  <button type="button" class="btn btn-outline-primary btn-sm mr-1" onclick="editarMovimiento({{ m.id }})"
+                    title="Editar">
+                    <i class="fas fa-edit"></i>
+                  </button>
+                  {% endif %}
+
+                  {% if not m.cancelado %}
+                  <button type="button" class="btn btn-danger btn-sm" onclick="cancelarMovimiento({{ m.id }})"
+                    title="Cancelar movimiento">
+                    <i class="fas fa-times-circle"></i> Cancelar
+                  </button>
+                  {% endif %}
                 {% endif %}
               </td>
-              {% endif %}
             </tr>
             {% empty %}
             <tr>
-              <td colspan="{% if es_portal %}5{% else %}6{% endif %}" class="text-center text-muted py-4">Sin movimientos registrados.</td>
+              <td colspan="6" class="text-center text-muted py-4">Sin movimientos registrados.</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -164,12 +171,12 @@
             </table>
           </div>
 
-          <button type="button" class="btn btn-sm btn-outline-primary mb-3" onclick="agregarFilaConcepto()">
+          <button type="button" class="btn btn-sm btn-outline-primary mb-3" id="btnAgregarConcepto" onclick="agregarFilaConcepto()">
             <i class="fas fa-plus"></i> Agregar concepto
           </button>
 
           <div class="d-flex justify-content-end align-items-center border-top pt-2">
-            <span class="me-3 fw-bold">Total:</span>
+            <span class="mr-3 font-weight-bold">Total:</span>
             <span class="h5 mb-0 text-danger" id="totalCargo">$0.00</span>
           </div>
         </div>
@@ -202,17 +209,43 @@
 
   const CLAVE_BORRADOR_CARGO = 'borrador_cargo_{{ cliente.id }}_{{ request.user.id }}';
 
+    const ES_PORTAL = {{ es_portal|yesno:"true,false" }};
+
+  function urlObtenerMovimiento(id) {
+    return ES_PORTAL ? `/mi-credito/movimiento/${id}/` : `/credito/movimiento/${id}/obtener/`;
+  }
+
+  function urlEditarMovimiento(id) {
+    return ES_PORTAL ? `/mi-credito/movimiento/${id}/editar/` : `/credito/movimiento/${id}/editar/`;
+  }
   function claveBorradorActual() {
     if (movimientoEditandoId) {
       return `borrador_editar_${movimientoEditandoId}_{{ request.user.id }}`;
     }
     return CLAVE_BORRADOR_CARGO;
   }
+
+    function aplicarRestriccionesPortal(productosServidor) {
+    const editandoEnPortal = ES_PORTAL && movimientoEditandoId;
+
+    document.getElementById('btnAgregarConcepto').style.display = editandoEnPortal ? 'none' : '';
+    if (!editandoEnPortal) return;
+
+    document.querySelectorAll('#filasConceptos tr').forEach((fila, i) => {
+      fila.querySelector('.precio-input').readOnly = true;   // precio: solo lectura
+      fila.querySelector('button').style.display = 'none';  // sin botón de quitar
+
+      if (productosServidor[i] && productosServidor[i].bloqueado) {
+        fila.querySelector('.cantidad-input').readOnly = true; // viene del punto de venta
+      }
+    });
+  }
   const modal = new bootstrap.Modal(document.getElementById('modalMovimiento'));
 
   function abrirMovimiento(tipo) {
     movimientoEditandoId = null;
     datosOriginales = null;
+    aplicarRestriccionesPortal([]);
     actualizarBotones(false); // null = modo crear, con valor = modo editar
     guardando = false; // 🔓 reinicia el candado cada vez que se abre el modal
     tipoActual = tipo;
@@ -389,10 +422,14 @@
 
       if (movimientoEditandoId) {
         // Modo EDITAR
-        fetch(`/credito/movimiento/${movimientoEditandoId}/editar/`, {
+        const cuerpo = ES_PORTAL
+          ? { productos: leerFilas().map(f => ({ concepto: f.concepto, cantidad: f.cantidad })) }
+          : { monto: total, concepto: conceptoResumen, productos: items };
+
+        fetch(urlEditarMovimiento(movimientoEditandoId), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
-          body: JSON.stringify({ monto: total, concepto: conceptoResumen, productos: items }),
+          body: JSON.stringify(cuerpo),
         })
           .then(r => r.json())
           .then(data => {
@@ -479,7 +516,7 @@
   });
 
   function editarMovimiento(movimientoId) {
-    fetch(`/credito/movimiento/${movimientoId}/obtener/`)
+    fetch(urlObtenerMovimiento(movimientoId))
       .then(r => r.json())
       .then(response => {
         const data = response.movimiento;
@@ -513,6 +550,7 @@
         }
 
         recalcularTotal();
+        aplicarRestriccionesPortal(data.productos || []);
         actualizarBotones(hayBorrador);
         modal.show();
 

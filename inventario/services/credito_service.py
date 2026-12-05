@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.db.models import Sum
 from inventario.models import ClienteCredito, MovimientoCredito, Producto
-
+from decimal import Decimal, InvalidOperation
 
 class CreditoService:
 
@@ -204,5 +204,70 @@ class CreditoService:
         movimiento.monto = monto
         movimiento.concepto = concepto
         movimiento.productos_json = producto or []
+        movimiento.save()
+        return movimiento
+
+    @staticmethod
+    @transaction.atomic
+    def editar_cargo_cliente(movimiento_id, cliente, cambios):
+        """
+        Edición desde el PORTAL: el cliente solo cambia concepto y cantidad.
+        - cambios: lista [{concepto, cantidad}] en el MISMO orden que productos_json.
+        - El precio SIEMPRE se toma de la base de datos.
+        - No se pueden agregar ni quitar conceptos.
+        - Conceptos del punto de venta (con producto_id) no cambian de cantidad.
+        """
+        movimiento = MovimientoCredito.objects.select_for_update().get(
+            id=movimiento_id, cliente=cliente
+        )
+
+        if movimiento.cancelado:
+            raise ValueError("No se puede editar un cargo cancelado.")
+        if movimiento.tipo != 'CARGO':
+            raise ValueError("Solo se pueden editar cargos.")
+
+        originales = movimiento.productos_json or []
+        if not originales:
+            raise ValueError("Este cargo no tiene conceptos editables.")
+        if not isinstance(cambios, list) or len(cambios) != len(originales):
+            raise ValueError("No puedes agregar ni quitar conceptos.")
+
+        nuevos = []
+        total = Decimal("0")
+
+        for original, cambio in zip(originales, cambios):
+            concepto = str(cambio.get("concepto", "")).strip()[:200]
+            if not concepto:
+                raise ValueError("Ningún concepto puede quedar vacío.")
+
+            try:
+                cantidad = Decimal(str(cambio.get("cantidad")))
+            except (InvalidOperation, TypeError):
+                raise ValueError("Cantidad inválida.") from None
+            if cantidad <= 0 or cantidad != cantidad.to_integral_value():
+                raise ValueError("La cantidad debe ser un número entero mayor a cero.")
+
+            cantidad_original = Decimal(str(original.get("cantidad", 0)))
+            if original.get("producto_id") and cantidad != cantidad_original:
+                raise ValueError(
+                    f"La cantidad de '{original.get('concepto', '')}' no se puede cambiar "
+                    "porque viene del punto de venta."
+                )
+
+            precio = Decimal(str(original.get("precio", 0)))   # 👈 de la BD, nunca del navegador
+            subtotal = cantidad * precio
+
+            item = dict(original)              # copia: conserva producto_id, marcas de stock, etc.
+            item["concepto"] = concepto
+            item["cantidad"] = int(cantidad)
+            if "subtotal" in item:
+                item["subtotal"] = float(subtotal)
+
+            nuevos.append(item)
+            total += subtotal
+
+        movimiento.productos_json = nuevos
+        movimiento.monto = total.quantize(Decimal("0.01"))
+        movimiento.concepto = ", ".join(i["concepto"] for i in nuevos)
         movimiento.save()
         return movimiento
