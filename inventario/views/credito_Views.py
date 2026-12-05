@@ -114,26 +114,6 @@ def registrar_movimiento_credito(request, cliente_id):
     except Exception as e:
         return JsonResponse({'estado': 'error', 'mensaje': str(e)})
     
-def detalle_cliente_credito_pdf(request, cliente_id):
-    """PDF con el historial completo de UN cliente de crédito."""
-    cliente = get_object_or_404(ClienteCredito, id=cliente_id)
-    movimientos = CreditoService.historial_con_saldo(cliente)  # orden cronológico
-    saldo_actual = CreditoService.calcular_saldo(cliente)
-    movimientos = [m for m in movimientos if not m['cancelado']]
-    
- 
-    html = render_to_string('credito/cliente_detalle_pdf.html', {
-        'cliente': cliente,
-        'movimientos': movimientos,
-        'saldo_actual': saldo_actual,
-        'fecha_generacion': django_timezone.localtime(),
-        
-    })
- 
-    response = HttpResponse(content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="credito_{cliente.nombre}.pdf"'
-    pisa.CreatePDF(html, dest=response)
-    return response
 
 def cancelar_movimiento_credito(request, movimiento_id):
     if request.method != "POST":
@@ -216,9 +196,10 @@ def nota_movimiento_credito_pdf(request, movimiento_id):
     pisa.CreatePDF(html, dest=response)
     return response
 
-def corte_saldo_cliente_pdf(request, cliente_id):   
-    """PDF tipo 'corte': solo los conceptos que aún no se han pagado."""
-    cliente = get_object_or_404(ClienteCredito, id=cliente_id)
+# ===== Funciones que ARMAN el PDF (reciben el cliente ya encontrado) =====
+
+def generar_pdf_corte_saldo(cliente):
+    """Arma el PDF tipo 'corte': solo los conceptos que aún no se han pagado."""
     lineas_pendientes = CreditoService.lineas_pendientes(cliente)
     saldo_actual = CreditoService.calcular_saldo(cliente)
 
@@ -234,6 +215,36 @@ def corte_saldo_cliente_pdf(request, cliente_id):
     pisa.CreatePDF(html, dest=response)
     return response
 
+
+def generar_pdf_detalle_credito(cliente):
+    """Arma el PDF con el historial completo de un cliente."""
+    movimientos = CreditoService.historial_con_saldo(cliente)
+    saldo_actual = CreditoService.calcular_saldo(cliente)
+    movimientos = [m for m in movimientos if not m['cancelado']]
+
+    html = render_to_string('credito/cliente_detalle_pdf.html', {
+        'cliente': cliente,
+        'movimientos': movimientos,
+        'saldo_actual': saldo_actual,
+        'fecha_generacion': django_timezone.localtime(),
+    })
+
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="credito_{cliente.nombre}.pdf"'
+    pisa.CreatePDF(html, dest=response)
+    return response
+
+
+# ===== Vistas del ADMINISTRADOR (buscan al cliente por el id de la URL) =====
+
+def corte_saldo_cliente_pdf(request, cliente_id):
+    cliente = get_object_or_404(ClienteCredito, id=cliente_id)
+    return generar_pdf_corte_saldo(cliente)
+
+
+def detalle_cliente_credito_pdf(request, cliente_id):
+    cliente = get_object_or_404(ClienteCredito, id=cliente_id)
+    return generar_pdf_detalle_credito(cliente)
 def obtener_movimiento_credito(request, movimiento_id):
     """Devuelve los datos de un movimiento de crédito en formato JSON."""
     movimiento = get_object_or_404(MovimientoCredito, id=movimiento_id)

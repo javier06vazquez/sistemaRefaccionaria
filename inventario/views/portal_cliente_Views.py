@@ -5,7 +5,10 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import render
 
 from inventario.services.credito_service import CreditoService
-
+from inventario.views.credito_Views import (
+    generar_pdf_corte_saldo,
+    generar_pdf_detalle_credito,
+)
 logger = logging.getLogger(__name__)
 
 
@@ -63,3 +66,12 @@ def mi_credito_registrar_cargo(request):
     except Exception:
         logger.exception("Error al registrar cargo desde el portal del cliente")
         return JsonResponse({"estado": "error", "mensaje": "Ocurrió un error. Intenta de nuevo."})
+    
+def mi_credito_pdf(request):
+    cliente = _cliente_de(request)
+    return generar_pdf_detalle_credito(cliente)
+
+
+def mi_credito_corte(request):
+    cliente = _cliente_de(request)
+    return generar_pdf_corte_saldo(cliente)

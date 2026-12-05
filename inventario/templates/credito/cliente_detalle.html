@@ -12,21 +12,23 @@
     <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
       <span><i class="fas fa-user-tie text-primary"></i> {{ cliente.nombre }}</span>
       <div class="d-flex flex-wrap align-items-center">
-          <a href="{% url 'inventario:detalle_cliente_credito_pdf' cliente.id %}"
+          <a href="{% if es_portal %}{% url 'inventario:mi_credito_pdf' %}{% else %}{% url 'inventario:detalle_cliente_credito_pdf' cliente.id %}{% endif %}"
             class="btn btn-primary btn-sm mr-3 mb-2">
               <i class="bi bi-file-earmark-pdf-fill mr-1"></i>
-              Descargar PDF
+              Estado de Cuenta
           </a>
-          <a href="{% url 'inventario:corte_saldo_cliente_pdf' cliente.id %}"
-            class="btn btn-success btn-sm mr-3 mb-2">
+          <a href="{% if es_portal %}{% url 'inventario:mi_credito_corte' %}{% else %}{% url 'inventario:corte_saldo_cliente_pdf' cliente.id %}{% endif %}"
+            target="_blank" class="btn btn-success btn-sm mr-3 mb-2">
               <i class="bi bi-calculator-fill mr-1"></i>
               Corte de saldo
           </a>
+          {% if not es_portal %}
           <a href="{% url 'inventario:clientes_credito_lista' %}"
             class="btn btn-outline-secondary btn-sm mb-2">
               <i class="bi bi-arrow-left-circle-fill mr-1"></i>
               Volver
           </a>
+          {% endif %}
       </div>
     </div>
     

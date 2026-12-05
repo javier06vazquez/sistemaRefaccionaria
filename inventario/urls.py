@@ -107,4 +107,7 @@ urlpatterns = [
     path('mi-credito/', portal_cliente_Views.mi_credito, name='mi_credito'),
     path('mi-credito/cargo/', portal_cliente_Views.mi_credito_registrar_cargo, name='mi_credito_cargo'),
     path('novedades/<int:id>/vista/', novedad_Views.marcar_novedad_vista, name='marcar_novedad_vista'),
+    path('mi-credito/pdf/', portal_cliente_Views.mi_credito_pdf, name='mi_credito_pdf'),
+    path('mi-credito/corte/', portal_cliente_Views.mi_credito_corte, name='mi_credito_corte'),
+
 ]
