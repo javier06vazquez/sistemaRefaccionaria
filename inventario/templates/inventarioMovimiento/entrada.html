@@ -136,6 +136,7 @@
     items = [];
     contadorId = 0;
     render();   // render() guarda la lista vacía en el borrador
+    
   }
 
   function render() {
@@ -238,6 +239,15 @@
     items = borradorGuardado;
     contadorId = Math.max(...items.map((i) => i.itemId)) + 1;
     render();
+    Swal.fire({
+      toast: true,
+      position: 'top-end',
+      icon: 'info',
+      title: 'Se recuperó tu borrador (aún no está guardado)',
+      showConfirmButton: false,
+      timer: 4000,
+      timerProgressBar: true,
+    });
   }
 </script>
 {% endblock %}

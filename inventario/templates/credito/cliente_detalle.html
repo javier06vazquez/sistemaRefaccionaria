@@ -126,7 +126,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="tituloModalMovimiento">Registrar movimiento</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
       </div>
       <div class="modal-body">
 
@@ -174,7 +174,13 @@
 
       </div>
       <div class="modal-footer">
-        <button class="btn btn-primary" onclick="guardarMovimiento()">Guardar</button>
+        <button type="button" class="btn btn-outline-secondary" id="btnDescartar"
+                style="display:none;" onclick="descartarCambios()">
+          <i class="fas fa-undo"></i> Descartar cambios
+        </button>
+        <button type="button" class="btn btn-primary" id="btnGuardar" onclick="guardarMovimiento()">
+          Guardar
+        </button>
       </div>
     </div>
   </div>
@@ -189,12 +195,23 @@
   let tipoActual = null;
   let guardando = false;
   let contadorFilas = 0;
+  let datosOriginales = null; // cómo venía el cargo desde el servidor (solo al editar)
   let movimientoEditandoId = null; // null = modo crear, con valor = modo editar
+
   const CLAVE_BORRADOR_CARGO = 'borrador_cargo_{{ cliente.id }}_{{ request.user.id }}';
+
+  function claveBorradorActual() {
+    if (movimientoEditandoId) {
+      return `borrador_editar_${movimientoEditandoId}_{{ request.user.id }}`;
+    }
+    return CLAVE_BORRADOR_CARGO;
+  }
   const modal = new bootstrap.Modal(document.getElementById('modalMovimiento'));
 
   function abrirMovimiento(tipo) {
-    movimientoEditandoId = null; // null = modo crear, con valor = modo editar
+    movimientoEditandoId = null;
+    datosOriginales = null;
+    actualizarBotones(false); // null = modo crear, con valor = modo editar
     guardando = false; // 🔓 reinicia el candado cada vez que se abre el modal
     tipoActual = tipo;
     document.getElementById('tituloModalMovimiento').innerText =
@@ -221,6 +238,15 @@
           fila.querySelector('.precio-input').value = item.precio;
         });
         recalcularTotal();
+        Swal.fire({
+          toast: true,
+          position: 'top-end',
+          icon: 'info',
+          title: 'Se recuperó tu borrador (aún no está guardado)',
+          showConfirmButton: false,
+          timer: 4000,
+          timerProgressBar: true,
+        });
       } else {
         agregarFilaConcepto();
         agregarFilaConcepto();
@@ -285,9 +311,8 @@
     return items;
   }
 
-  function guardarBorradorCargo() {
-    if (movimientoEditandoId) return; // en modo editar NO guardamos borrador
 
+  function leerFilas() {
     const filas = [];
     document.querySelectorAll('#filasConceptos tr').forEach((fila) => {
       filas.push({
@@ -296,8 +321,41 @@
         precio: fila.querySelector('.precio-input').value,
       });
     });
-    Borrador.guardar(CLAVE_BORRADOR_CARGO, filas);
+    return filas;
   }
+
+  // Convierte las filas a un texto "normalizado" para poder compararlas
+  function normalizar(filas) {
+    return JSON.stringify(filas.map((f) => ({
+      concepto: String(f.concepto).trim(),
+      cantidad: Number(f.cantidad) || 0,
+      precio: Number(f.precio) || 0,
+    })));
+  }
+
+  function guardarBorradorCargo() {
+    const filas = leerFilas();
+
+    if (movimientoEditandoId) {
+      const hayCambios = normalizar(filas) !== datosOriginales;
+      if (hayCambios) {
+        Borrador.guardar(claveBorradorActual(), filas);
+      } else {
+        Borrador.borrar(claveBorradorActual()); // quedó igual que el original: no hace falta borrador
+      }
+      actualizarBotones(hayCambios);
+      return;
+    }
+
+    Borrador.guardar(claveBorradorActual(), filas);
+  }
+
+  function actualizarBotones(hayCambios) {
+    document.getElementById('btnDescartar').style.display = hayCambios ? '' : 'none';
+    document.getElementById('btnGuardar').innerText = movimientoEditandoId ? 'Guardar cambios' : 'Guardar';
+  }
+
+
 
   function guardarMovimiento() {
     if (guardando) return;
@@ -338,6 +396,7 @@
           .then(data => {
             guardando = false;
             if (data.estado === 'ok') {
+              Borrador.borrar(claveBorradorActual());   // 👈
               modal.hide();
               Swal.fire('Actualizado', 'El cargo fue editado correctamente.', 'success').then(() => location.reload());
             } else {
@@ -421,10 +480,16 @@
     fetch(`/credito/movimiento/${movimientoId}/obtener/`)
       .then(r => r.json())
       .then(response => {
-        const data = response.movimiento; // 👈 ajuste: los datos vienen dentro de "movimiento"
+        const data = response.movimiento;
         movimientoEditandoId = data.id;
+        datosOriginales = normalizar(data.productos || []);
         tipoActual = 'CARGO';
         guardando = false;
+
+        // 👇 leer el borrador ANTES de tocar la tabla
+        const borradorEdicion = Borrador.leer(claveBorradorActual());
+        const hayBorrador = Array.isArray(borradorEdicion) && borradorEdicion.length > 0;
+        const filasACargar = hayBorrador ? borradorEdicion : (data.productos || []);
 
         document.getElementById('tituloModalMovimiento').innerText = 'Editar envío (cargo)';
         document.getElementById('bloqueAbono').style.display = 'none';
@@ -433,8 +498,8 @@
         document.getElementById('filasConceptos').innerHTML = '';
         contadorFilas = 0;
 
-        if (data.productos && data.productos.length > 0) {
-          data.productos.forEach(item => {
+        if (filasACargar.length > 0) {
+          filasACargar.forEach(item => {
             agregarFilaConcepto();
             const fila = document.getElementById(`fila-concepto-${contadorFilas}`);
             fila.querySelector('.concepto-input').value = item.concepto;
@@ -446,9 +511,29 @@
         }
 
         recalcularTotal();
+        actualizarBotones(hayBorrador);
         modal.show();
+
+        if (hayBorrador) {
+          Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'info',
+            title: 'Se recuperaron tus cambios sin guardar',
+            showConfirmButton: false,
+            timer: 4000,
+            timerProgressBar: true,
+          });
+        }
       });
   }
+
+  function descartarCambios() {
+    const id = movimientoEditandoId;
+    Borrador.borrar(claveBorradorActual());
+    editarMovimiento(id); // vuelve a traer el cargo original del servidor
+  }
+  
 
 </script>
 {% endblock %}

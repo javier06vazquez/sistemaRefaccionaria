@@ -12,3 +12,4 @@ from .detalleVenta_admin import DetalleVentaAdmin
 from .configuracionTicket_admin import ConfiguracionTicketAdmin
 
 from .clienteCredito_admin import *
+from . import novedad_admin

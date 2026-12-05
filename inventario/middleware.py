@@ -18,6 +18,10 @@ class LoginRequeridoMiddleware:
         '/static/',
         '/media/',
     ]
+    
+    RUTAS_AUTENTICADAS = [
+        '/novedades/',
+    ]
 
     RUTAS_PERMITIDAS_POR_ROL = {
         'Bodega': [
@@ -89,6 +93,9 @@ class LoginRequeridoMiddleware:
 
             # 2a. Acceso total: superusuario o grupo Administrador
             if request.user.is_superuser or 'Administrador' in grupos_usuario:
+                return self.get_response(request)
+
+            if any(request.path.startswith(r) for r in self.RUTAS_AUTENTICADAS):
                 return self.get_response(request)
 
             # 2b. Todos los demás: solo las rutas de SUS roles

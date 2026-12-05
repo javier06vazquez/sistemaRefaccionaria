@@ -13,3 +13,4 @@ from .movimientoInventario_modelo import MovimientoInventario
 from .movimientoCredito_modelo import MovimientoCredito
 from .clienteCredito_modelo import ClienteCredito
 from .catalogo.marca_producto import MarcaProducto
+from .novedad_modelo import Novedad

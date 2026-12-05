@@ -6,6 +6,7 @@ from .views.proveedor_Views import ProveedorCrearView, ProveedorEditarView
 from .views import kardex_Views
 from inventario.views import credito_Views
 from inventario.views import portal_cliente_Views
+from inventario.views import novedad_Views
 
 
 
@@ -105,4 +106,5 @@ urlpatterns = [
         # Portal del cliente: siempre muestra la cuenta de quien inició sesión
     path('mi-credito/', portal_cliente_Views.mi_credito, name='mi_credito'),
     path('mi-credito/cargo/', portal_cliente_Views.mi_credito_registrar_cargo, name='mi_credito_cargo'),
+    path('novedades/<int:id>/vista/', novedad_Views.marcar_novedad_vista, name='marcar_novedad_vista'),
 ]
