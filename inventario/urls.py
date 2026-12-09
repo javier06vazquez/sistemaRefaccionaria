@@ -25,6 +25,7 @@ urlpatterns = [
     path('productos/exportar/', producto_Views.ExportarProdutosExcel, name='exportarProductosExcel'),
     path('productos/buscar_ajax/', producto_Views.buscar_productos_ajax, name='buscar_productos_ajax'),
     path('producto/alertas_stock/', producto_Views.AlertasStockView.as_view(), name='alertasStock'),
+    path('producto/historial_precios/', producto_Views.HistorialPreciosView.as_view(), name='historialPrecios'),
 
     
     #PROVEEDOR EMPRESA
@@ -95,8 +96,7 @@ urlpatterns = [
     path('credito/clientes/<int:cliente_id>/movimiento/', credito_Views.registrar_movimiento_credito, name='registrar_movimiento_credito'),
     path('credito/clientes/buscar_ajax/', credito_Views.buscar_clientes_credito_ajax, name='buscar_clientes_credito_ajax'),
     path('credito/clientes/<int:cliente_id>/pdf/', credito_Views.detalle_cliente_credito_pdf, name='detalle_cliente_credito_pdf'),
-    path('credito/movimiento/<int:movimiento_id>/cancelar/', credito_Views.cancelar_movimiento_credito, name='cancelar_movimiento_credito'),
-    path('eliminarCliente/<int:pk>/',views.EliminarClienteAjax,name='eliminarClienteAjax'),
+    path('credito/movimiento/<int:movimiento_id>/cancelar/', credito_Views.cancelar_movimiento_credito, name='cancelar_movimiento_credito'),    path('eliminarCliente/<int:pk>/',views.EliminarClienteAjax,name='eliminarClienteAjax'),
     path('credito/movimiento/<int:movimiento_id>/nota/', credito_Views.nota_movimiento_credito_pdf, name='nota_credito_pdf'),
     path('credito/cliente/<int:cliente_id>/corte/', credito_Views.corte_saldo_cliente_pdf, name='corte_saldo_cliente_pdf'),
     path('credito/movimiento/<int:movimiento_id>/editar/', credito_Views.editar_movimiento_credito, name='editar_movimiento_credito'),
@@ -107,6 +107,7 @@ urlpatterns = [
     path('mi-credito/', portal_cliente_Views.mi_credito, name='mi_credito'),
     path('mi-credito/cargo/', portal_cliente_Views.mi_credito_registrar_cargo, name='mi_credito_cargo'),
     path('novedades/<int:id>/vista/', novedad_Views.marcar_novedad_vista, name='marcar_novedad_vista'),
+    path('novedades/vistas/', novedad_Views.marcar_novedades_vistas, name='marcar_novedades_vistas'),
     path('mi-credito/pdf/', portal_cliente_Views.mi_credito_pdf, name='mi_credito_pdf'),
     path('mi-credito/corte/', portal_cliente_Views.mi_credito_corte, name='mi_credito_corte'),
     path('mi-credito/movimiento/<int:id>/', portal_cliente_Views.mi_credito_obtener_movimiento, name='mi_credito_obtener_movimiento'),

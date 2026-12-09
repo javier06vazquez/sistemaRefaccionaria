@@ -1,4 +1,4 @@
-{% extends 'base/body.html' %} {% block headercontect %}
+{% extends 'base/body.html' %}{% load humanize %} {% block headercontect %}
     {% include 'base/header/overlapHeader.html' %}
 {% endblock %}
 {% block content %}
@@ -10,63 +10,46 @@
       <a class="btn btn-primary btn-sm me-2" href="{% url 'inventario:productoCrear' %}">
         Nuevo Producto
       </a>
-      <a class="btn btn-success btn-sm" id="btnExportarExcel" href="{% url 'inventario:exportarProductosExcel' %}">
+      <a class="btn btn-outline-primary btn-sm" id="btnExportarExcel" href="{% url 'inventario:exportarProductosExcel' %}">
         <i class="fas fa-file-excel"> </i>Exportar a Excel
       </a>
     </div>
   </div>
     <div class="card-body">
       <div class="table-responsive">
-        <table class="table table-bordered table-hover" id="dataTable">
+        <table class="table table-sm table-hover" id="dataTable">
           <thead>
             <tr>
-              <th>CODIGO</th>
-              <th>NOMBRE</th>
-              <th>MARCA</th>
-              <th>STOCK</th>
-              <th>COSTO SIN IVA</th>
-              <th>PRECIO VENTA</th>
-              <th>PRECIO MAYOREO</th>
-              <th>CANTIDAD MAYOREO</th>
-              <th>CATEGORIA</th>
-              <th>ACCIONES</th>
+              <th>Código</th>
+              <th>Nombre</th>
+              <th>Marca</th>
+              <th class="text-center">Stock</th>
+              <th class="text-right">Costo sin IVA</th>
+              <th class="text-right">Precio venta</th>
+              <th class="text-right">Precio mayoreo</th>
+              <th class="text-center">Cant. mayoreo</th>
+              <th>Categoría</th>
+              <th class="text-center no-orden">Acciones</th>
             </tr>
           </thead>
-          <tfoot>
-            <tr>
-              <th>CODIGO</th>
-              <th>NOMBRE</th>
-              <th>MARCA</th>
-              <th>STOCK</th>
-              <th>COSTO SIN IVA</th>
-              <th>PRECIO VENTA</th>
-              <th>PRECIO MAYOREO</th>
-              <th>CANTIDAD MAYOREO</th>
-              <th>CATEGORIA</th>
-              <th>ACCIONES</th>
-            </tr>
-          </tfoot>
           <tbody>
             {% for producto in productos %}
             <tr id="fila-{{ producto.id }}">
-              <td>{{ producto.codigo }}</td>
-              <td>{{ producto.nombre }}</td>
-              <td>{{ producto.marca }}</td>
-              <td>
-                <span
-                  class="badge {% if producto.estado == 'Disponible' %}badge-success {% elif producto.estado == 'Proximo Agotarse' %}badge-warning {% else %}badge-danger {% endif %}">
-                 {{ producto.stock }} / {{ producto.estado }}
-                </span>
+              <td class="text-nowrap">{{ producto.codigo }}</td>
+              <td class="font-weight-bold text-dark">{{ producto.nombre }}</td>
+              <td>{{ producto.marca|default:"—" }}</td>
+              <td class="text-center text-nowrap" data-order="{{ producto.stock }}">
+                <span class="badge {% if producto.estado == 'Disponible' %}badge-success{% elif producto.estado == 'Proximo Agotarse' %}badge-warning{% else %}badge-danger{% endif %}">{{ producto.stock }} / {{ producto.estado }}</span>
               </td>
-              <td>{{ producto.precio_compra }}</td>
-              <td>{{ producto.precio_venta }}</td>
-              <td>{{ producto.precio_mayoreo }}</td>
-              <td>{{ producto.cantidad_mayoreo }}</td>
-              <td>{{ producto.categoria }}</td>
-              <td class="text-nowrap">
-                <a class="btn btn-success btn-sm" href="{% url 'inventario:productoDetalle' producto.id %}">Detalle</a>
-                <a class="btn btn-primary btn-sm" href="{% url 'inventario:editarProducto' producto.id %}">Editar</a>
-                <button onclick="alertaEliminar('{{producto.id}}')" class="btn btn-danger btn-sm">Eliminar</button>
+              <td class="text-right text-nowrap" data-order="{{ producto.precio_compra|default:0|floatformat:'2u' }}">${{ producto.precio_compra|default:0|floatformat:2|intcomma }}</td>
+              <td class="text-right text-nowrap font-weight-bold text-dark" data-order="{{ producto.precio_venta|default:0|floatformat:'2u' }}">${{ producto.precio_venta|default:0|floatformat:2|intcomma }}</td>
+              <td class="text-right text-nowrap" data-order="{{ producto.precio_mayoreo|default:0|floatformat:'2u' }}">{% if producto.precio_mayoreo %}${{ producto.precio_mayoreo|floatformat:2|intcomma }}{% else %}—{% endif %}</td>
+              <td class="text-center">{{ producto.cantidad_mayoreo|default:"—" }}</td>
+              <td>{{ producto.categoria|default:"—" }}</td>
+              <td class="text-center text-nowrap">
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'inventario:productoDetalle' producto.id %}" title="Ver detalle" aria-label="Ver detalle"><i class="fas fa-eye"></i></a>
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'inventario:editarProducto' producto.id %}" title="Editar" aria-label="Editar"><i class="fas fa-edit"></i></a>
+                <button type="button" onclick="alertaEliminar('{{ producto.id }}')" class="btn btn-outline-danger btn-sm" title="Eliminar" aria-label="Eliminar"><i class="fas fa-trash"></i></button>
               </td>
             </tr>
             {% endfor %}
@@ -80,23 +63,7 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 $(document).ready(function () {
-  const tabla = $("#dataTable").DataTable({
-    language: {
-      search: "Buscar:",
-      lengthMenu: "Mostrar _MENU_ registros",
-      info: "Mostrando _START_ a _END_ de _TOTAL_ registros",
-      infoEmpty: "Mostrando 0 a 0 de 0 registros",
-      infoFiltered: "(filtrado de _MAX_ registros totales)",
-      paginate: {
-        first: "Primero",
-        last: "Último",
-        next: "Siguiente",
-        previous: "Anterior"
-      },
-      zeroRecords: "No se encontraron resultados",
-      emptyTable: "No hay datos disponibles"
-    }
-  });
+  const tabla = $("#dataTable").DataTable();
 
   const urlBaseExportar = $("#btnExportarExcel").attr("href");
   tabla.on("search.dt", function () {
@@ -110,8 +77,8 @@ $(document).ready(function () {
       title: "¿Estas seguro de eliminar este producto?",
       icon: "warning",
       showCancelButton: true,
-      confirmButtonColor: "#3085d6",
-      cancelButtonColor: "#d33",
+      confirmButtonColor: "#D32F2F",
+      cancelButtonColor: "#64748B",
       confirmButtonText: "Sí, borrar",
     }).then((result) => {
       if (result.isConfirmed) {

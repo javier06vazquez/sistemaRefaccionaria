@@ -26,6 +26,13 @@ def _cliente_de(request):
 
 def mi_credito(request):
     """Estado de cuenta del cliente que inició sesión."""
+    if getattr(request.user, "cliente_credito", None) is None:
+        # En lugar de un 404 técnico, un aviso claro
+        return render(request, "errors/sin_permiso.html", {
+            "titulo_error": "No tienes una cuenta de crédito",
+            "mensaje_error": "Tu usuario no está ligado a ningún cliente de crédito. "
+                             "Pide a la refaccionaria que te asigne tu cuenta.",
+        }, status=403)
     cliente = _cliente_de(request)
 
     resultado = CreditoService.historial_por_periodo(cliente)
@@ -36,6 +43,7 @@ def mi_credito(request):
         "cliente": cliente,
         "movimientos": movimientos,
         "saldo_actual": CreditoService.calcular_saldo(cliente),
+        "resumen": CreditoService.resumen_cliente(cliente),
         "es_portal": True,   # ← oculta lo que solo ve el administrador
     })
 

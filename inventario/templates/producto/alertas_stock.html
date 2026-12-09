@@ -14,39 +14,31 @@
     </div>
     <div class="card-body">
       <div class="table-responsive">
-        <table class="table table-bordered table-hover" id="dataTableAlertas">
+        <table class="table table-sm table-hover" id="dataTableAlertas">
           <thead>
             <tr>
-              <th>CODIGO</th>
-              <th>NOMBRE</th>
-              <th>MARCA</th>
-              <th>STOCK</th>
-              <th>STOCK MINIMO</th>
-              <th>ESTADO</th>
-              <th>ACCIONES</th>
+              <th>Código</th>
+              <th>Nombre</th>
+              <th>Marca</th>
+              <th class="text-center">Stock</th>
+              <th class="text-center">Stock mínimo</th>
+              <th class="text-center">Estado</th>
+              <th class="text-center no-orden">Acciones</th>
             </tr>
           </thead>
           <tbody>
             {% for producto in productos %}
             <tr class="fila-alerta" data-estado="{{ producto.estado }}">
-              <td>{{ producto.codigo }}</td>
-              <td>{{ producto.nombre }}</td>
-              <td>{{ producto.marca }}</td>
-              <td>{{ producto.stock }}</td>
-              <td>{{ producto.stock_minimo }}</td>
-              <td>
-                <span class="badge {% if producto.estado == 'Agotado' %}badge-danger{% else %}badge-warning{% endif %}">
-                  {{ producto.estado }}
-                </span>
+              <td class="text-nowrap">{{ producto.codigo }}</td>
+              <td class="font-weight-bold text-dark">{{ producto.nombre }}</td>
+              <td>{{ producto.marca|default:"—" }}</td>
+              <td class="text-center font-weight-bold {% if producto.estado == 'Agotado' %}text-danger{% endif %}">{{ producto.stock }}</td>
+              <td class="text-center">{{ producto.stock_minimo }}</td>
+              <td class="text-center">
+                <span class="badge {% if producto.estado == 'Agotado' %}badge-danger{% else %}badge-warning{% endif %}">{{ producto.estado }}</span>
               </td>
-              <td class="text-nowrap">
-                <a class="btn btn-primary btn-sm" href="{% url 'inventario:editarProducto' producto.id %}">Editar</a>
-              </td>
-            </tr>
-            {% empty %}
-            <tr>
-              <td colspan="7" class="text-center text-muted py-4">
-                <i class="fas fa-check-circle text-success"></i> No hay productos agotados ni próximos a agotarse.
+              <td class="text-center text-nowrap">
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'inventario:editarProducto' producto.id %}" title="Editar" aria-label="Editar"><i class="fas fa-edit"></i></a>
               </td>
             </tr>
             {% endfor %}
@@ -62,16 +54,7 @@
 <script>
   $(document).ready(function () {
     const tabla = $("#dataTableAlertas").DataTable({
-      language: {
-        search: "Buscar:",
-        lengthMenu: "Mostrar _MENU_ registros",
-        info: "Mostrando _START_ a _END_ de _TOTAL_ registros",
-        infoEmpty: "Mostrando 0 a 0 de 0 registros",
-        infoFiltered: "(filtrado de _MAX_ registros totales)",
-        paginate: { first: "Primero", last: "Último", next: "Siguiente", previous: "Anterior" },
-        zeroRecords: "No se encontraron resultados",
-        emptyTable: "No hay datos disponibles"
-      }
+      language: { emptyTable: "No hay productos agotados ni próximos a agotarse." }
     });
 
     $(".filtro-estado").on("click", function () {

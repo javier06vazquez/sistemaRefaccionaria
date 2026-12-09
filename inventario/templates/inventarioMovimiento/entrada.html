@@ -13,7 +13,7 @@
       </a>
     </div>
 
-    <div class="card-body">
+    <div class="card-body" id="cuerpoMovimiento">
 
       <!-- BUSCAR Y AGREGAR -->
       <button type="button" class="btn btn-outline-success btn-lg w-100 mb-3" id="btnAbrirBusqueda">
@@ -44,10 +44,10 @@
       <hr>
 
       <div class="d-grid d-md-flex justify-content-md-end gap-2">
-        <button type="button" class="btn btn-outline-secondary w-100 w-md-auto" onclick="limpiarTodo()">
+        <button type="button" class="btn btn-outline-secondary w-100 w-md-auto" onclick="pedirLimpiarTodo()">
           <i class="fas fa-eraser"></i> Limpiar todo
         </button>
-        <button type="button" class="btn btn-success btn-lg w-100 w-md-auto" id="btnRegistrar">
+        <button type="button" class="btn btn-primary btn-lg w-100 w-md-auto" id="btnRegistrar">
           <i class="fas fa-save"></i> Registrar entrada (<span id="contador">0</span>)
         </button>
       </div>
@@ -61,7 +61,7 @@
 
 {% endblock %}
 {% block script %}
-<script src="{% static 'js/borrador.js' %}"></script>
+<script src="{% static 'js/borrador.js' %}?v=2"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="{% static 'js/buscarProductoAjax.js' %}"></script>
 <script>
@@ -71,7 +71,12 @@
   const CLAVE_BORRADOR = 'borrador_entrada';
 
   function guardarBorrador() {
-    Borrador.guardar(CLAVE_BORRADOR, items);
+    if (items.length === 0) {
+      Borrador.borrar(CLAVE_BORRADOR); // lista vacía: no hay nada que recuperar
+      Borrador.quitarAviso('cuerpoMovimiento');
+    } else {
+      Borrador.guardar(CLAVE_BORRADOR, items);
+    }
   }
 
   const MOTIVOS_ENTRADA = [
@@ -121,11 +126,13 @@
   function actualizarMotivo(itemId, valor) {
     const item = items.find((i) => i.itemId === itemId);
     if (item) item.motivo = valor;
+    guardarBorrador();
   }
 
   function actualizarObservaciones(itemId, valor) {
     const item = items.find((i) => i.itemId === itemId);
     if (item) item.observaciones = valor;
+    guardarBorrador();
   }
 
   function eliminarItem(itemId) {
@@ -135,8 +142,14 @@
   function limpiarTodo() {
     items = [];
     contadorId = 0;
-    render();   // render() guarda la lista vacía en el borrador
-    
+    render();   // con la lista vacía, render() borra el borrador
+  }
+
+  // Botón "Limpiar todo": pregunta antes de tirar la lista
+  function pedirLimpiarTodo() {
+    if (items.length === 0) return;
+    Borrador.confirmarDescarte(`Se quitarán los ${items.length} producto${items.length > 1 ? 's' : ''} de la lista.`)
+      .then((ok) => { if (ok) limpiarTodo(); });
   }
 
   function render() {
@@ -199,7 +212,7 @@
       icon: 'question',
       showCancelButton: true,
       confirmButtonText: 'Sí, registrar',
-      confirmButtonColor: '#1f9d55',
+      confirmButtonColor: '#1E40AF',
     }).then((result) => {
       if (!result.isConfirmed) return;
 
@@ -232,21 +245,20 @@
         });
     });
   });
-    // ===== Recuperar borrador al cargar la página =====
-  const borradorGuardado = Borrador.leer(CLAVE_BORRADOR);
+  // ===== Recuperar borrador al cargar la página =====
+  const borradorGuardado = Borrador.info(CLAVE_BORRADOR);
 
-  if (Array.isArray(borradorGuardado) && borradorGuardado.length > 0) {
-    items = borradorGuardado;
+  if (borradorGuardado && Array.isArray(borradorGuardado.datos) && borradorGuardado.datos.length > 0) {
+    items = borradorGuardado.datos;
     contadorId = Math.max(...items.map((i) => i.itemId)) + 1;
     render();
-    Swal.fire({
-      toast: true,
-      position: 'top-end',
-      icon: 'info',
-      title: 'Se recuperó tu borrador (aún no está guardado)',
-      showConfirmButton: false,
-      timer: 4000,
-      timerProgressBar: true,
+    const n = items.length;
+    Borrador.mostrarAviso('cuerpoMovimiento', {
+      titulo: 'Tienes una entrada sin registrar',
+      detalle: `${n} producto${n > 1 ? 's' : ''} en la lista`,
+      fecha: borradorGuardado.fecha,
+      mensajeConfirmar: `Se quitarán los ${n} producto${n > 1 ? 's' : ''} que tenías en la lista.`,
+      onDescartar: limpiarTodo,
     });
   }
 </script>

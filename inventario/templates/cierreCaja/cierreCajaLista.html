@@ -1,4 +1,4 @@
-{% extends 'base/body.html' %}
+{% extends 'base/body.html' %}{% load humanize %}
 {% block headercontect %}
     {% include 'base/header/overlapHeader.html' %}
 {% endblock %}
@@ -6,7 +6,7 @@
 <div class="container-fluid mt-n10">
   <div class="card shadow">
     <div class="card-header d-flex justify-content-between align-items-center">
-      <button class="btn btn-danger" onclick="cerrarCaja()">
+      <button class="btn btn-primary" onclick="cerrarCaja()">
         <i class="fas fa-cash-register"></i> Cerrar caja de hoy
       </button>
     </div>
@@ -29,50 +29,52 @@
           <input type="date" name="fecha_fin" class="form-control" value="{{ fecha_fin|default:'' }}">
         </div>
         <div class="col-md-4 d-flex align-items-end">
-          <button type="submit" class="btn btn-primary w-100">
+          <button type="submit" class="btn btn-outline-primary w-100">
             <i class="fas fa-search"></i> Filtrar
           </button>
         </div>
       </form>
 
       <!-- TABLA DE CIERRES -->
-      <table class="table table-hover">
+      <div class="table-responsive">
+      <table class="table table-sm table-hover">
         <thead>
           <tr>
             <th>Fecha inicio</th>
             <th>Fecha fin</th>
-            <th># Ventas</th>
-            <th>Total</th>
+            <th class="text-center"># Ventas</th>
+            <th class="text-right">Total</th>
           </tr>
         </thead>
         <tbody>
           {% for cierre in cierres %}
-          <tr style="cursor:pointer" onclick="verVentasDeCierre('|{{ cierre.id }}', this)">
-            <td>{{ cierre.fecha_inicio }}</td>
-            <td>{{ cierre.fecha_fin }}</td>
-            <td>{{ cierre.cantidad_ventas }}</td>
-            <td>${{ cierre.total_ventas }}</td>
+          <tr style="cursor:pointer" onclick="verVentasDeCierre('{{ cierre.id }}', this)">
+            <td class="text-nowrap">{{ cierre.fecha_inicio|date:"d/m/Y H:i" }}</td>
+            <td class="text-nowrap">{{ cierre.fecha_fin|date:"d/m/Y H:i" }}</td>
+            <td class="text-center">{{ cierre.cantidad_ventas }}</td>
+            <td class="text-right text-nowrap font-weight-bold text-dark">${{ cierre.total_ventas|floatformat:2|intcomma }}</td>
           </tr>
           {% empty %}
-          <tr><td colspan="4" class="text-center">No hay cierres en ese rango de fechas.</td></tr>
+          <tr><td colspan="4" class="text-center text-muted py-4">No hay cierres en ese rango de fechas.</td></tr>
           {% endfor %}
         </tbody>
       </table>
+      </div>
 
       <!-- PANEL: ventas de un cierre seleccionado -->
       <div id="panel-ventas" class="mt-4" style="display:none">
-        <h5>Ventas del cierre seleccionado</h5>
-        <table class="table table-sm table-bordered" id="tabla-ventas-cierre">
-          <thead><tr><th>ID Venta</th><th>Fecha</th><th>Total</th></tr></thead>
+        <div class="card-header px-0 bg-transparent border-0">Ventas del cierre seleccionado</div>
+        <table class="table table-sm table-hover" id="tabla-ventas-cierre">
+          <thead><tr><th>ID Venta</th><th>Fecha</th><th class="text-right">Total</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
 
       <!-- PANEL: productos de la venta seleccionada -->
       <div id="panel-detalle" class="mt-4" style="display:none">
-        <h5>Productos vendidos</h5>
-        <table class="table table-sm table-striped" id="tabla-detalle-venta">
-          <thead><tr><th>Producto</th><th>Cantidad</th><th>Precio</th><th>Subtotal</th></tr></thead>
+        <div class="card-header px-0 bg-transparent border-0">Productos vendidos <span id="detalle-venta-id" class="text-muted"></span></div>
+        <table class="table table-sm tabla-anidada" id="tabla-detalle-venta">
+          <thead><tr><th>Producto</th><th class="text-center">Cantidad</th><th class="text-right">Precio</th><th class="text-right">Subtotal</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -109,17 +111,49 @@ function cerrarCaja() {
     });
 }
 
-function verVentasDeCierre(cierreId) {
+function escaparHtml(texto) {
+    const div = document.createElement("div");
+    div.textContent = texto == null ? "" : String(texto);
+    return div.innerHTML;
+}
+
+function formatoMoneda(valor) {
+    const n = Number(valor);
+    return "$" + (isNaN(n) ? valor : n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+}
+
+function formatoFecha(iso) {
+    const f = new Date(iso);
+    if (isNaN(f)) return escaparHtml(iso);
+    const dia = f.toLocaleDateString("es-MX", { day: "2-digit", month: "2-digit", year: "numeric" });
+    const hora = f.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false });
+    return `${dia} ${hora}`;
+}
+
+function marcarSeleccionada(fila) {
+    if (!fila || !fila.parentNode) return;
+    fila.parentNode.querySelectorAll("tr").forEach(tr => tr.classList.remove("table-active"));
+    fila.classList.add("table-active");
+}
+
+function verVentasDeCierre(cierreId, filaCierre) {
+    marcarSeleccionada(filaCierre);
     fetch(`/cierre_caja/${cierreId}/ventas/`)
         .then(r => r.json())
         .then(data => {
             const tbody = document.querySelector("#tabla-ventas-cierre tbody");
             tbody.innerHTML = "";
-            data.ventas.forEach(v => {
+            if (!data.ventas || !data.ventas.length) {
+                tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-3">Este cierre no tiene ventas.</td></tr>`;
+            }
+            (data.ventas || []).forEach(v => {
                 const fila = document.createElement("tr");
                 fila.style.cursor = "pointer";
-                fila.innerHTML = `<td>${v.id}</td><td>${v.fecha}</td><td>$${v.total}</td>`;
-                fila.onclick = () => verDetalleVenta(v.id);
+                fila.innerHTML =
+                    `<td class="font-weight-bold text-dark">${escaparHtml(v.id)}</td>` +
+                    `<td class="text-nowrap">${formatoFecha(v.fecha)}</td>` +
+                    `<td class="text-right text-nowrap font-weight-bold text-dark">${formatoMoneda(v.total)}</td>`;
+                fila.onclick = () => verDetalleVenta(v.id, fila);
                 tbody.appendChild(fila);
             });
             document.getElementById("panel-ventas").style.display = "block";
@@ -127,17 +161,23 @@ function verVentasDeCierre(cierreId) {
         });
 }
 
-function verDetalleVenta(ventaId) {
+function verDetalleVenta(ventaId, filaVenta) {
+    marcarSeleccionada(filaVenta);
     fetch(`/venta/${ventaId}/detalle_ajax/`)
         .then(r => r.json())
         .then(data => {
             const tbody = document.querySelector("#tabla-detalle-venta tbody");
             tbody.innerHTML = "";
-            data.detalles.forEach(d => {
+            (data.detalles || []).forEach(d => {
                 const fila = document.createElement("tr");
-                fila.innerHTML = `<td>${d.producto}</td><td>${d.cantidad}</td><td>$${d.precio}</td><td>$${d.subtotal}</td>`;
+                fila.innerHTML =
+                    `<td>${escaparHtml(d.producto)}</td>` +
+                    `<td class="text-center">${escaparHtml(d.cantidad)}</td>` +
+                    `<td class="text-right text-nowrap">${formatoMoneda(d.precio)}</td>` +
+                    `<td class="text-right text-nowrap font-weight-bold text-dark">${formatoMoneda(d.subtotal)}</td>`;
                 tbody.appendChild(fila);
             });
+            document.getElementById("detalle-venta-id").textContent = "· venta #" + ventaId;
             document.getElementById("panel-detalle").style.display = "block";
         });
 }

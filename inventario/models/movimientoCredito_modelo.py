@@ -17,7 +17,7 @@ class MovimientoCredito(models.Model):
     usuario = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
     cancelado = models.BooleanField(default=False)
     productos_json = models.JSONField(default=list, blank=True)
-    
+
     class Meta:
         ordering = ['-fecha']
 

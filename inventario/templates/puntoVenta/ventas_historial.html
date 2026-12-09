@@ -1,27 +1,25 @@
-{% extends 'base/body.html' %}
+{% extends 'base/body.html' %}{% load humanize %}
 {% block headercontect %}
     {% include 'base/header/overlapHeader.html' %}
 {% endblock %}
 {% block content %}
 <div class="container-fluid mt-n10">
-  <!-- Encabezado -->
-  <div class="d-flex justify-content-between align-items-center mb-4">
-
-    <a href="{% url 'inventario:venta' %}" class="btn btn-primary">
-      Ir al Punto de Venta
-    </a>
-  </div>
-
   <!-- Tabla -->
   <div class="card shadow-sm border-0">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      Historial de ventas
+      <a href="{% url 'inventario:venta' %}" class="btn btn-primary btn-sm">
+        <i class="fas fa-cash-register mr-1"></i> Ir al Punto de Venta
+      </a>
+    </div>
     <div class="card-body p-0">
       <div class="table-responsive">
-        <table class="table table-hover table-striped align-middle mb-0">
-          <thead class="table-dark">
+        <table class="table table-sm table-hover mb-0">
+          <thead>
             <tr>
               <th># Venta</th>
               <th>Fecha</th>
-              <th class="text-end">Total</th>
+              <th class="text-right">Total</th>
               <th class="text-center">Estado</th>
               <th class="text-center">Acciones</th>
             </tr>
@@ -29,47 +27,30 @@
 
           <tbody>
             {% for v in ventas %}
-
-            <tr>
-              <!-- ID de venta -->
-              <td class="fw-bold">#{{ v.id }}</td>
-
-              <!-- Fecha -->
-              <td>{{ v.fecha|date:"d/m/Y H:i" }}</td>
-
-              <!-- Total -->
-              <td class="text-end text-success fw-bold">${{ v.total }}</td>
-
-              <!-- Estado -->
+            <tr class="{% if v.estado == 'cancelada' %}fila-cancelada{% endif %}">
+              <td class="font-weight-bold text-dark">#{{ v.id }}</td>
+              <td class="text-nowrap">{{ v.fecha|date:"d/m/Y H:i" }}</td>
+              <td class="text-right text-nowrap font-weight-bold text-dark">${{ v.total|floatformat:2|intcomma }}</td>
               <td class="text-center">
                 {% if v.estado == "cancelada" %}
-                <span class="badge bg-danger text-white">Cancelada</span>
+                <span class="badge badge-danger">Cancelada</span>
                 {% else %}
-                <span class="badge bg-success text-white">Activa</span>
+                <span class="badge badge-success">Activa</span>
                 {% endif %}
               </td>
-
-              <!-- Botón -->
-              <td class="text-center">
-                <a href="{% url 'inventario:detalle_venta_nota' v.id %}" class="btn btn-sm btn-outline-info">
-                  Ver detalle
-                </a>
+              <td class="celda-acciones">
+                <a href="{% url 'inventario:detalle_venta_nota' v.id %}" class="btn btn-sm btn-outline-primary" title="Ver detalle" aria-label="Ver detalle"><i class="fas fa-eye"></i></a>
                 {% if v.estado != "cancelada" %}
-                <button class="btn btn-danger btn-sm" onclick="cancelarVenta('{{ v.id }}')">
-                  Cancelar
-                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm" onclick="cancelarVenta('{{ v.id }}')" title="Cancelar venta" aria-label="Cancelar venta"><i class="fas fa-times-circle"></i></button>
                 {% endif %}
               </td>
             </tr>
-
             {% empty %}
-
             <tr>
               <td colspan="5" class="text-center text-muted py-4">
                 No se han registrado ventas todavía
               </td>
             </tr>
-
             {% endfor %}
           </tbody>
         </table>
@@ -111,13 +92,12 @@
           .then((data) => {
             // ✅ Si todo salió bien en Django
             if (data.estado == "ok") {
+              // 🔄 Recargamos la página al cerrar el aviso para ver cambios en tabla
               Swal.fire(
                 "Cancelada",
                 "La venta fue cancelada correctamente",
                 "success",
-              );
-              // 🔄 Recargamos la página para ver cambios en tabla
-              location.reload();
+              ).then(() => location.reload());
             } else {
               // ❌ Si hubo error (ej: ya estaba cancelada)
               Swal.fire("Error", data.mensaje, "error");

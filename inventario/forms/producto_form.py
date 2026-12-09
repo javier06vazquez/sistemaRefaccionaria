@@ -6,10 +6,20 @@ class ProductoForm(forms.ModelForm):
 
     class Meta:
         model = Producto
-        fields = "__all__"
+        # "activo" no aparece en la pantalla: si se incluyera, cada edición lo apagaría.
+        exclude = ["activo"]
         widgets = {
+            "peso": forms.NumberInput(
+                attrs={"class": "form-control", "placeholder": "0.00", "step": "0.01", "min": "0"}
+            ),
+            "dimensiones": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Ej. 10x5x2 cm"}
+            ),
             "codigo": forms.TextInput(
                 attrs={"class": "form-control", "placeholder": "Codigo", "id": "codigo"}
+            ),
+            "codigo_barras": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Código de barras"}
             ),
             "nombre": forms.TextInput(
                 attrs={"class": "form-control", "placeholder": "Nombre", "id": "nombre"}

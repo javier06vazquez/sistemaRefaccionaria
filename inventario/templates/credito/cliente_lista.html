@@ -22,50 +22,112 @@
       {% endfor %}
       {% endif %}
 
-      <div class="alert alert-light border d-flex justify-content-between align-items-center mb-3">
-        <span>Total que te deben (todos los clientes)</span>
-        <strong class="text-danger">${{ total_general|intcomma }}</strong>
+      <!-- ===== Resumen ===== -->
+      <div class="row mb-4">
+        <div class="col-md-4 mb-2 mb-md-0">
+          <div class="credito-kpi">
+            <div class="credito-kpi-label">Total que te deben</div>
+            <div class="credito-kpi-valor text-danger">${{ total_general|floatformat:2|intcomma }}</div>
+          </div>
+        </div>
+        <div class="col-md-4 mb-2 mb-md-0">
+          <div class="credito-kpi">
+            <div class="credito-kpi-label">Clientes con adeudo</div>
+            <div class="credito-kpi-valor">{{ num_deudores }} <span class="credito-kpi-sub">de {{ num_clientes }}</span></div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="credito-kpi">
+            <div class="credito-kpi-label">Mayor adeudo</div>
+            {% if mayor_deudor %}
+            <div class="credito-kpi-valor text-truncate" title="{{ mayor_deudor.cliente.nombre }}">
+              {{ mayor_deudor.cliente.nombre }}
+            </div>
+            <div class="credito-kpi-sub text-danger">${{ mayor_deudor.saldo|floatformat:2|intcomma }}</div>
+            {% else %}
+            <div class="credito-kpi-valor text-muted">Nadie te debe</div>
+            {% endif %}
+          </div>
+        </div>
       </div>
 
-      <div class="mb-3">
-        <div class="input-group">
-          <span class="input-group-text"><i class="fas fa-search"></i></span>
+      <!-- ===== Filtros ===== -->
+      <div class="d-flex flex-wrap align-items-center mb-3 credito-filtros">
+        <div class="input-group flex-grow-1 mr-3 mb-2" style="min-width: 240px; max-width: 420px;">
+          <div class="input-group-prepend"><span class="input-group-text"><i class="fas fa-search"></i></span></div>
           <input type="text" id="inputBuscarCliente" class="form-control"
-            placeholder="Buscar cliente por nombre o contacto..." autocomplete="off">
+            placeholder="Buscar por nombre, contacto o teléfono..." autocomplete="off">
+        </div>
+        <div class="custom-control custom-switch mr-4 mb-2">
+          <input type="checkbox" class="custom-control-input" id="chkSoloAdeudo">
+          <label class="custom-control-label" for="chkSoloAdeudo">Solo con adeudo</label>
+        </div>
+        <div class="d-flex align-items-center mb-2">
+          <label for="selOrden" class="small text-muted mb-0 mr-2">Ordenar:</label>
+          <select id="selOrden" class="custom-select custom-select-sm" style="width: auto;">
+            <option value="saldo">Mayor deuda</option>
+            <option value="pago">Más tiempo sin pagar</option>
+            <option value="nombre">Nombre (A-Z)</option>
+          </select>
         </div>
       </div>
 
       <div class="table-responsive">
-        <table class="table table-hover align-middle">
-          <thead class="table-light">
+        <table class="table table-sm table-hover mb-0">
+          <thead>
             <tr>
               <th>Cliente</th>
-              <th>Telefono</th>
-              <th class="text-end">Saldo (deuda)</th>
-              <th></th>
+              <th>Último pago</th>
+              <th class="text-right">Saldo</th>
+              <th class="text-center">Acciones</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody id="tbodyClientes">
             {% for item in clientes_con_saldo %}
-            <tr id="fila-cliente-{{ item.cliente.id }}" data-nombre="{{ item.cliente.nombre|lower }}"
-              data-contacto="{{ item.cliente.contacto|lower }}">
-              <td>{{ item.cliente.nombre }}</td>
-              <td class="text-muted small">{{ item.cliente.telefono|default:""}}</td>
-              <td class="text-end fw-bold {% if item.saldo > 0 %}text-danger{% else %}text-success{% endif %}">
-                ${{ item.saldo|intcomma }}
-              </td>
-              <td class="text-end">
-                <a href="{% url 'inventario:detalle_cliente_credito' item.cliente.id %}"
-                  class="btn btn-sm btn-outline-success">
-                  <i class="fas fa-eye"></i>Detalle
+            <tr id="fila-cliente-{{ item.cliente.id }}"
+              data-nombre="{{ item.cliente.nombre|lower }}"
+              data-contacto="{{ item.cliente.contacto|lower }} {{ item.cliente.telefono|lower }}"
+              data-saldo="{{ item.saldo|floatformat:'2u' }}"
+              data-pago="{% if item.ultimo_pago %}{{ item.ultimo_pago|date:'U' }}{% else %}0{% endif %}">
+              <td>
+                <a href="{% url 'inventario:detalle_cliente_credito' item.cliente.id %}" class="celda-principal">
+                  {{ item.cliente.nombre }}
                 </a>
-                <button type="button" class="btn btn-sm btn-outline-primary"
+                {% if item.cliente.telefono %}
+                <div class="celda-sub"><i class="fas fa-phone fa-xs mr-1"></i>{{ item.cliente.telefono }}</div>
+                {% endif %}
+              </td>
+              <td class="text-nowrap">
+                {% if item.ultimo_pago %}
+                {{ item.ultimo_pago|date:"d/m/Y" }}
+                <div class="celda-sub">hace {{ item.ultimo_pago|timesince }}</div>
+                {% elif item.saldo > 0 %}
+                <span class="badge badge-warning">Sin pagos</span>
+                {% else %}
+                <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td class="celda-monto">
+                {% if item.saldo > 0 %}
+                <span class="font-weight-bold text-danger">${{ item.saldo|floatformat:2|intcomma }}</span>
+                {% elif item.saldo < 0 %}
+                <span class="font-weight-bold text-primary">${{ item.saldo|floatformat:2|intcomma }}</span>
+                <div class="small text-muted">a favor</div>
+                {% else %}
+                <span class="badge badge-primary">Al corriente</span>
+                {% endif %}
+              </td>
+              <td class="celda-acciones">
+                <a href="{% url 'inventario:detalle_cliente_credito' item.cliente.id %}" class="btn btn-sm btn-outline-primary" title="Ver detalle" aria-label="Ver detalle">
+                  <i class="fas fa-eye"></i>
+                </a>
+                <button type="button" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar"
                   onclick="abrirModalClienteEditar('{{ item.cliente.id }}', '{{ item.cliente.nombre|escapejs }}', '{{ item.cliente.telefono|default:''|escapejs }}', '{{ item.cliente.notas|default:''|escapejs }}')">
-                  <i class="fas fa-edit"></i> Editar
+                  <i class="fas fa-edit"></i>
                 </button>
-                <button onclick="alertaEliminar('{{item.cliente.id}}','{{ item.cliente.nombre }}')"
-                  class="btn btn-sm btn-danger">
-                  <i class="fas fa-trash"></i> Eliminar
+                <button type="button" onclick="alertaEliminar('{{ item.cliente.id }}', '{{ item.cliente.nombre|escapejs }}')"
+                  class="btn btn-sm btn-outline-danger" title="Eliminar" aria-label="Eliminar">
+                  <i class="fas fa-trash"></i>
                 </button>
               </td>
             </tr>
@@ -91,7 +153,7 @@
   <div class="modal-caja-propia" onclick="event.stopPropagation()">
     <div class="modal-header-propio">
       <h5 class="mb-0">
-        <i class="fas fa-user-circle text-danger"></i>
+        <i class="fas fa-user-circle"></i>
         <span id="tituloModalCliente">Nuevo Cliente de Crédito</span>
       </h5>
       <button type="button" class="btn-cerrar-propio" onclick="cerrarModalCliente()">&times;</button>
@@ -125,7 +187,7 @@
       </div>
       <div class="modal-footer-propio">
         <button type="button" class="btn btn-secondary" onclick="cerrarModalCliente()">Cancelar</button>
-        <button type="submit" class="btn btn-danger">
+        <button type="submit" class="btn btn-primary">
           <i class="fas fa-save"></i> <span id="btnGuardarTexto">Guardar</span>
         </button>
       </div>
@@ -165,7 +227,7 @@
   }
 
   .modal-header-propio h5 {
-    color: #c0392b;
+    color: #1E40AF;
     font-weight: 600;
     font-size: 1rem;
     display: flex;
@@ -184,7 +246,7 @@
   }
 
   .btn-cerrar-propio:hover {
-    color: #c0392b;
+    color: #1E40AF;
   }
 
   .modal-body-propio {
@@ -203,8 +265,8 @@
   }
 
   .modal-body-propio .form-control:focus {
-    border-color: #c0392b;
-    box-shadow: 0 0 0 .12rem rgba(192, 57, 43, .12);
+    border-color: #1E40AF;
+    box-shadow: 0 0 0 .12rem rgba(30, 64, 175, .15);
   }
 
   .modal-footer-propio {
@@ -253,29 +315,55 @@
     if (e.key === 'Escape') cerrarModalCliente();
   });
 
-  document.getElementById('inputBuscarCliente').addEventListener('keyup', function () {
-    const filtro = this.value.toLowerCase().trim();
+  // ===== Búsqueda + "Solo con adeudo" (se combinan) =====
+  function aplicarFiltros() {
+    const filtro = document.getElementById('inputBuscarCliente').value.toLowerCase().trim();
+    const soloAdeudo = document.getElementById('chkSoloAdeudo').checked;
     const filas = document.querySelectorAll('[id^="fila-cliente-"]');
     let visibles = 0;
 
     filas.forEach((fila) => {
-      const nombre = fila.dataset.nombre || '';
-      const contacto = fila.dataset.contacto || '';
-      const coincide = nombre.includes(filtro) || contacto.includes(filtro);
+      const texto = (fila.dataset.nombre || '') + ' ' + (fila.dataset.contacto || '');
+      const coincide = texto.includes(filtro) && (!soloAdeudo || parseFloat(fila.dataset.saldo) > 0);
       fila.style.display = coincide ? '' : 'none';
       if (coincide) visibles++;
     });
 
-    document.getElementById('sinResultadosBusqueda').style.display = visibles === 0 ? '' : 'none';
-  });
+    document.getElementById('sinResultadosBusqueda').style.display =
+      filas.length > 0 && visibles === 0 ? '' : 'none';
+  }
+
+  // ===== Ordenar filas sin recargar =====
+  function ordenarFilas() {
+    const criterio = document.getElementById('selOrden').value;
+    const tbody = document.getElementById('tbodyClientes');
+    const filas = Array.from(tbody.querySelectorAll('[id^="fila-cliente-"]'));
+
+    filas.sort((a, b) => {
+      if (criterio === 'nombre') return a.dataset.nombre.localeCompare(b.dataset.nombre, 'es');
+      if (criterio === 'pago') {
+        // Primero los que deben; entre ellos, el pago más viejo (o sin pagos = 0) arriba
+        const deudaA = parseFloat(a.dataset.saldo) > 0 ? 0 : 1;
+        const deudaB = parseFloat(b.dataset.saldo) > 0 ? 0 : 1;
+        if (deudaA !== deudaB) return deudaA - deudaB;
+        return Number(a.dataset.pago) - Number(b.dataset.pago);
+      }
+      return parseFloat(b.dataset.saldo) - parseFloat(a.dataset.saldo);
+    });
+    filas.forEach((fila) => tbody.appendChild(fila));
+  }
+
+  document.getElementById('inputBuscarCliente').addEventListener('input', aplicarFiltros);
+  document.getElementById('chkSoloAdeudo').addEventListener('change', aplicarFiltros);
+  document.getElementById('selOrden').addEventListener('change', ordenarFilas);
 
   function alertaEliminar(id, nombre) {
     Swal.fire({
       title: `¿Estás seguro de eliminar el cliente "${nombre}"?`,
       icon: "warning",
       showCancelButton: true,
-      confirmButtonColor: "#3085d6",
-      cancelButtonColor: "#d33",
+      confirmButtonColor: "#D32F2F",
+      cancelButtonColor: "#64748B",
       confirmButtonText: "Sí, borrar",
     }).then((result) => {
       if (result.isConfirmed) {
@@ -290,7 +378,7 @@
             if (data.estado == "ok") {
               Swal.fire({
                 title: "Eliminado",
-                text: "El producto fue eliminado correctamente",
+                text: "El cliente fue eliminado correctamente",
                 icon: "success",
               });
 

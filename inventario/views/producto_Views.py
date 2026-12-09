@@ -1,3 +1,9 @@
+from datetime import datetime
+from decimal import Decimal
+
+from django import forms
+from django.db import transaction
+from django.db.models import Max
 from django.http import JsonResponse
 from django.urls import reverse_lazy
 from django.views import View
@@ -13,7 +19,8 @@ from openpyxl.styles import Font, PatternFill
 from django.http import HttpResponse
 from inventario.models import Producto
 from django.db.models import Q
-from inventario.services.inventario_service import InventarioService
+from inventario.services.inventario_service import InventarioService, IVA
+from inventario.services.precio_service import PrecioService
 
 
 class ProductoListaView(View):
@@ -29,22 +36,136 @@ class ProductoListaView(View):
 
 class ProductoDetalleView(View):
     def get(self, request, id_producto):
-        producto = get_object_or_404(Producto, id=id_producto)
-        imagenes = ProductoImagen.objects.filter(producto=producto).order_by("orden")
+        producto = get_object_or_404(
+            Producto.objects.select_related(
+                "marca", "categoria", "unidad_medida", "proveedor_principal", "contacto_proveedor"
+            ),
+            id=id_producto,
+        )
+        imagenes = list(producto.imagenes.order_by("-es_principal", "orden"))
+        costo_con_iva = (
+            (producto.precio_compra * (1 + IVA)).quantize(Decimal("0.01"))
+            if producto.tiene_iva else producto.precio_compra
+        )
         data = {
             "titulo": "Detalle del Producto",
             "producto": producto,
             "imagenes": imagenes,
+            "imagen_principal": imagenes[0] if imagenes else None,
+            "costo_con_iva": costo_con_iva,
+            "ganancia": producto.precio_venta - costo_con_iva,
+            "margen": producto.margen_ganancia,
+            "valor_inventario": producto.precio_compra * producto.stock,
+            "cambios_precio": PrecioService.historial(producto_id=producto.id)[:8],
+            "ultimos_movimientos": producto.movimientos.select_related("usuario").order_by("-fecha")[:5],
         }
         return render(request, "producto/producto_detalle.html", context=data)
 
 
-class ProductoCrearView(CreateView):
+class HistorialPreciosView(View):
+    """Cambios de precio (venta, costo, mayoreo): si subieron o bajaron, cuánto y quién."""
+
+    def get(self, request):
+        def fecha(param):
+            try:
+                return datetime.strptime(request.GET.get(param, ""), "%Y-%m-%d").date()
+            except ValueError:
+                return None
+
+        desde, hasta = fecha("desde"), fecha("hasta")
+        campo = request.GET.get("precio") or None
+        direccion = request.GET.get("direccion") or None
+        producto = None
+        if request.GET.get("producto_id", "").isdigit():
+            producto = Producto.objects.filter(id=request.GET["producto_id"]).first()
+
+        cambios = PrecioService.historial(
+            producto_id=producto.id if producto else None,
+            desde=desde, hasta=hasta, campo=campo, direccion=direccion,
+        )
+        data = {
+            "titulo": "Historial de precios",
+            "mensaje": "Cada vez que cambia un precio queda registrado aquí.",
+            "cambios": cambios,
+            "producto": producto,
+            "desde": request.GET.get("desde", ""),
+            "hasta": request.GET.get("hasta", ""),
+            "precio": campo or "",
+            "direccion": direccion or "",
+            "total_subidas": sum(1 for c in cambios if c["direccion"] == "sube"),
+            "total_bajadas": sum(1 for c in cambios if c["direccion"] == "baja"),
+            "total_productos": len({c["producto_id"] for c in cambios}),
+        }
+        return render(request, "producto/historial_precios.html", context=data)
+
+
+class ImagenesProductoMixin:
+    """Sube, elimina y marca la imagen principal del producto desde el formulario."""
+
+    TAMANO_MAXIMO = 5 * 1024 * 1024  # 5 MB por imagen
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        producto = getattr(self, "object", None)
+        context["imagenes"] = (
+            producto.imagenes.order_by("-es_principal", "orden") if producto and producto.pk else []
+        )
+        return context
+
+    def _validar_imagenes(self, form):
+        validador = forms.ImageField()
+        archivos = []
+        for archivo in self.request.FILES.getlist("imagenes"):
+            if archivo.size > self.TAMANO_MAXIMO:
+                form.add_error(None, f'La imagen "{archivo.name}" pesa más de 5 MB.')
+                continue
+            try:
+                archivos.append(validador.clean(archivo))
+            except forms.ValidationError:
+                form.add_error(None, f'"{archivo.name}" no es una imagen válida (usa JPG, PNG o WEBP).')
+        return archivos
+
+    def _guardar_imagenes(self, producto, archivos):
+        quitar = producto.imagenes.filter(
+            id__in=[i for i in self.request.POST.getlist("eliminar_imagen") if i.isdigit()]
+        )
+        for img in quitar:
+            # El archivo se borra del disco solo si el guardado se confirma
+            transaction.on_commit(lambda archivo=img.imagen: archivo.delete(save=False))
+            img.delete()
+
+        siguiente = (producto.imagenes.aggregate(m=Max("orden"))["m"] or 0) + 1
+        nuevas = []
+        for archivo in archivos:
+            nuevas.append(ProductoImagen.objects.create(producto=producto, imagen=archivo, orden=siguiente))
+            siguiente += 1
+
+        principal = self.request.POST.get("imagen_principal", "")
+        if principal.isdigit() and producto.imagenes.filter(id=principal).exists():
+            producto.imagenes.update(es_principal=False)
+            producto.imagenes.filter(id=principal).update(es_principal=True)
+        elif not producto.imagenes.filter(es_principal=True).exists():
+            primera = producto.imagenes.order_by("orden").first()
+            if primera:
+                primera.es_principal = True
+                primera.save(update_fields=["es_principal"])
+
+    def form_valid(self, form):
+        archivos = self._validar_imagenes(form)
+        if form.errors:
+            return self.form_invalid(form)
+        with transaction.atomic():
+            response = super().form_valid(form)
+            self._guardar_imagenes(self.object, archivos)
+        return response
+
+
+class ProductoCrearView(ImagenesProductoMixin, CreateView):
     model = Producto
     form_class = ProductoForm
     template_name = "producto/producto_crear.html"
     success_url = reverse_lazy("inventario:productoLista")
-    
+
     def get_context_data(self, **kwargs):
             context = super().get_context_data(**kwargs)
             context["titulo"] = "Crear Producto"
@@ -55,6 +176,8 @@ class ProductoCrearView(CreateView):
         response = super().form_valid(
             form
         )  # el producto ya se guardó con su stock inicial
+        if form.errors:
+            return response
 
         stock_inicial = self.object.stock
         if stock_inicial > 0:
@@ -73,11 +196,17 @@ class ProductoCrearView(CreateView):
         return response
 
 
-class ProductoEditarView(UpdateView):
+class ProductoEditarView(ImagenesProductoMixin, UpdateView):
     model = Producto
     form_class = ProductoForm
     template_name = "producto/producto_crear.html"
     success_url = "/producto/producto_lista/"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["titulo"] = "Editar Producto"
+        context["mensaje"] = f"{self.object.codigo} · {self.object.nombre}"
+        return context
 
 
 def EliminarProductoAjax(request, pk):

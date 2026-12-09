@@ -1,169 +1,394 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Iniciar sesión — Refaccionaria M&V</title>
+    <link rel="icon" type="image/x-icon" href="{% static 'template/assets/img/favicon.png' %}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
+        :root {
+            --azul: #1E40AF;
+            --azul-800: #1E3A8A;
+            --azul-900: #172554;
+            --azul-50: #EEF2FF;
+            --rojo: #D32F2F;
+            --texto: #0F172A;
+            --gris: #64748B;
+            --borde: #E2E8F0;
+        }
+        * { box-sizing: border-box; }
         body {
             margin: 0;
-            font-family: 'Segoe UI', Arial, sans-serif;
-            background: #fff;
+            font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+            background: #F4F6FA;
+            color: var(--texto);
         }
-        .split-container {
+        .login {
             display: flex;
             min-height: 100vh;
         }
 
-        /* PANEL IZQUIERDO — NEGRO CON MARCA */
-        .brand-panel {
-            flex: 1;
-            background: #141414;
-            background-image:
-                radial-gradient(circle at 20% 20%, rgba(214,49,49,.25) 0%, transparent 45%),
-                radial-gradient(circle at 80% 80%, rgba(214,49,49,.15) 0%, transparent 50%);
+        /* ===== PANEL DE MARCA ===== */
+        .marca {
+            position: relative;
+            flex: 1.1;
             display: flex;
             flex-direction: column;
-            justify-content: center;
-            align-items: center;
+            justify-content: space-between;
+            padding: 48px 56px;
             color: #fff;
-            padding: 40px;
-            text-align: center;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at 85% 15%, rgba(255,255,255,.10) 0, rgba(255,255,255,0) 40%),
+                radial-gradient(circle at 10% 90%, rgba(211,47,47,.25) 0, rgba(211,47,47,0) 45%),
+                linear-gradient(150deg, var(--azul) 0%, var(--azul-800) 55%, var(--azul-900) 100%);
         }
-        .brand-panel i {
-            font-size: 3.5rem;
-            color: #d63131;
-            margin-bottom: 20px;
+        /* Rejilla sutil de puntos */
+        .marca::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background-image: radial-gradient(rgba(255,255,255,.12) 1px, transparent 1px);
+            background-size: 22px 22px;
+            mask-image: linear-gradient(180deg, rgba(0,0,0,.6), rgba(0,0,0,0) 70%);
+            -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,.6), rgba(0,0,0,0) 70%);
+            pointer-events: none;
         }
-        .brand-panel h1 {
-            font-weight: 800;
-            font-size: 2rem;
-            margin-bottom: 8px;
-            letter-spacing: .5px;
+        /* Franja roja de la marca */
+        .marca::after {
+            content: "";
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 6px;
+            background: var(--rojo);
         }
-        .brand-panel p {
-            color: #aaa;
-            font-size: .95rem;
-            max-width: 320px;
-            margin: 0;
-        }
-        .brand-panel .accent-line {
-            width: 60px;
-            height: 4px;
-            background: #d63131;
-            border-radius: 2px;
-            margin: 18px 0;
-        }
+        .marca > * { position: relative; }
 
-        /* PANEL DERECHO — FORMULARIO BLANCO */
-        .form-panel {
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .logo-sello {
+            width: 52px;
+            height: 52px;
+            border-radius: 14px;
+            background: #fff;
+            color: var(--azul);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 1.05rem;
+            letter-spacing: -.5px;
+            box-shadow: 0 6px 18px rgba(0,0,0,.18);
+            border-bottom: 4px solid var(--rojo);
+        }
+        .logo-texto strong { display: block; font-size: 1.1rem; font-weight: 700; }
+        .logo-texto span { font-size: .8rem; color: #C7D2FE; }
+
+        /* Logo centrado y más grande en el panel azul */
+        .logo-grande { flex-direction: column; text-align: center; gap: 18px; }
+        .logo-grande .logo-sello { width: 96px; height: 96px; border-radius: 24px; font-size: 1.9rem; border-bottom-width: 6px; }
+        .logo-grande .logo-texto strong { font-size: 1.9rem; font-weight: 800; letter-spacing: -.3px; }
+        .logo-grande .logo-texto span { font-size: .95rem; }
+        .marca-pie { text-align: center; }
+        .marca-centro { max-width: 440px; }
+        .marca-centro h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            line-height: 1.15;
+            margin: 0 0 14px;
+            letter-spacing: -.5px;
+        }
+        .marca-centro h1 span { color: #FCA5A5; }
+        .marca-centro p { color: #C7D2FE; font-size: 1rem; margin: 0 0 32px; }
+
+        .funciones { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+        .funciones li { display: flex; align-items: center; gap: 14px; font-size: .95rem; }
+        .funciones i {
+            width: 38px; height: 38px;
+            border-radius: 10px;
+            background: rgba(255,255,255,.12);
+            border: 1px solid rgba(255,255,255,.18);
+            display: flex; align-items: center; justify-content: center;
+            font-size: .95rem;
+            flex-shrink: 0;
+        }
+        .marca-pie { font-size: .8rem; color: #A5B4FC; }
+
+        /* ===== PANEL DEL FORMULARIO ===== */
+        .acceso {
+            position: relative;
             flex: 1;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 40px;
-            background: #fff;
+            padding: 40px 24px;
+            overflow: hidden;
+            /* Fondo con color: manchas suaves de rojo y azul */
+            background:
+                radial-gradient(circle at 92% 8%, rgba(211, 47, 47, .20) 0, rgba(211, 47, 47, 0) 32%),
+                radial-gradient(circle at 8% 95%, rgba(30, 64, 175, .20) 0, rgba(30, 64, 175, 0) 38%),
+                radial-gradient(circle at 75% 85%, rgba(211, 47, 47, .10) 0, rgba(211, 47, 47, 0) 25%),
+                linear-gradient(160deg, #EEF2FF 0%, #F8FAFC 50%, #FDF2F2 100%);
         }
-        .form-wrapper {
+        /* Aros decorativos en las esquinas */
+        .acceso::before,
+        .acceso::after {
+            content: "";
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .acceso::before {
+            width: 260px; height: 260px;
+            top: -90px; right: -90px;
+            border: 28px solid rgba(211, 47, 47, .14);
+        }
+        .acceso::after {
+            width: 320px; height: 320px;
+            bottom: -140px; left: -120px;
+            border: 32px solid rgba(30, 64, 175, .12);
+        }
+        .tarjeta {
+            position: relative;
+            z-index: 1;
             width: 100%;
-            max-width: 360px;
+            max-width: 400px;
+            background: #fff;
+            border: 1px solid #C7D2FE;
+            border-radius: 18px;
+            padding: 44px 36px 40px;
+            box-shadow: 0 24px 50px -22px rgba(30, 64, 175, .35);
+            overflow: hidden;
         }
-        .form-wrapper h4 {
-            font-weight: 700;
-            color: #141414;
-            margin-bottom: 4px;
+        /* Franja de color de la marca arriba de la tarjeta */
+        .tarjeta::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 6px;
+            background: linear-gradient(90deg, var(--rojo) 0%, var(--rojo) 35%, var(--azul) 35%, var(--azul) 100%);
         }
-        .form-wrapper p.subtitle {
-            color: #777;
-            font-size: .9rem;
-            margin-bottom: 28px;
+        .tarjeta h2 { font-size: 1.6rem; font-weight: 800; margin: 0 0 6px; }
+        .tarjeta .subtitulo { color: var(--gris); font-size: .92rem; margin: 0 0 28px; }
+
+        .campo { margin-bottom: 18px; }
+        .campo label { display: block; font-size: .82rem; font-weight: 600; color: #334155; margin-bottom: 6px; }
+        .control {
+            position: relative;
+            display: flex;
+            align-items: center;
         }
-        .form-label {
-            color: #141414;
-            font-size: .85rem;
-            font-weight: 600;
+        .control > i.icono {
+            position: absolute;
+            left: 14px;
+            color: #94A3B8;
+            font-size: .95rem;
+            pointer-events: none;
+            transition: color .15s ease;
         }
-        .form-control {
-            border: 1.5px solid #ddd;
+        .control input {
+            width: 100%;
+            height: 48px;
+            border: 1.5px solid var(--borde);
+            border-radius: 10px;
+            padding: 0 44px 0 42px;
+            font-size: .95rem;
+            color: var(--texto);
+            background: #F8FAFC;
+            transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+        }
+        .control input::placeholder { color: #A0AEC0; }
+        .control input:focus {
+            outline: none;
+            border-color: var(--azul);
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(30, 64, 175, .12);
+        }
+        .control:focus-within > i.icono { color: var(--azul); }
+        .ver-clave {
+            position: absolute;
+            right: 6px;
+            width: 36px; height: 36px;
+            border: 0;
+            background: transparent;
+            color: #94A3B8;
             border-radius: 8px;
-            padding: 12px 14px;
+            cursor: pointer;
         }
-        .form-control:focus {
-            border-color: #d63131;
-            box-shadow: 0 0 0 .2rem rgba(214, 49, 49, .15);
+        .ver-clave:hover, .ver-clave:focus-visible { color: var(--azul); background: var(--azul-50); outline: none; }
+
+        .aviso-mayus {
+            display: none;
+            font-size: .78rem;
+            color: #B45309;
+            margin-top: 6px;
         }
+        .aviso-mayus.visible { display: block; }
+
         .btn-entrar {
-            background: #d63131;
-            border: none;
+            width: 100%;
+            height: 50px;
+            border: 0;
+            border-radius: 10px;
+            background: var(--azul);
             color: #fff;
             font-weight: 700;
-            padding: 12px;
-            border-radius: 8px;
-            transition: background .15s ease;
+            font-size: 1rem;
+            margin-top: 8px;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            box-shadow: 0 10px 20px -10px rgba(30, 64, 175, .7);
+            transition: background .15s ease, transform .1s ease;
         }
-        .btn-entrar:hover { background: #b91c1c; color: #fff; }
-        .alert-custom {
-            background: rgba(214, 49, 49, .08);
-            border: 1px solid #d63131;
-            color: #b91c1c;
-            border-radius: 8px;
-            font-size: .85rem;
-        }
+        .btn-entrar:hover { background: var(--azul-800); }
+        .btn-entrar:active { transform: translateY(1px); }
+        .btn-entrar:disabled { opacity: .8; cursor: wait; }
 
-        /* En celular, el panel negro se apila arriba, más pequeño */
+        .alerta-error {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            background: #FDECEC;
+            border: 1px solid #F5C2C2;
+            color: #B71C1C;
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-size: .88rem;
+            margin-bottom: 20px;
+        }
+        .alerta-error i { margin-top: 2px; }
+
+        .ayuda { text-align: center; color: var(--gris); font-size: .8rem; margin: 24px 0 0; }
+
+        /* ===== CELULAR Y TABLETA ===== */
+        @media (max-width: 991px) {
+            .marca { padding: 40px; }
+            .marca-centro h1 { font-size: 2rem; }
+        }
         @media (max-width: 767px) {
-            .split-container { flex-direction: column; }
-            .brand-panel { flex: none; padding: 30px 20px; }
-            .brand-panel i { font-size: 2.2rem; margin-bottom: 10px; }
-            .brand-panel h1 { font-size: 1.4rem; }
-            .brand-panel p { display: none; }
-            .form-panel { flex: none; padding: 30px 20px; }
+            .login { flex-direction: column; }
+            .marca { flex: none; padding: 28px 24px 44px; }
+            .marca > div:first-child { display: none; }
+            .logo-grande { flex-direction: row; text-align: left; gap: 14px; }
+            .logo-grande .logo-sello { width: 52px; height: 52px; border-radius: 14px; font-size: 1.05rem; border-bottom-width: 4px; }
+            .logo-grande .logo-texto strong { font-size: 1.2rem; }
+            .marca-centro { margin-top: 20px; }
+            .marca-centro h1 { font-size: 1.5rem; margin-bottom: 0; }
+            .marca-centro p, .funciones, .marca-pie { display: none; }
+            .acceso { padding: 24px 16px 40px; align-items: flex-start; }
+            .tarjeta { margin-top: -24px; padding: 30px 22px; }
         }
     </style>
 </head>
 <body>
 
-    <div class="split-container">
+<div class="login">
 
-        <div class="brand-panel">
-            <i class="fas fa-boxes"></i>
-            <h1>Refaccionaria M&V</h1>
-            <div class="accent-line"></div>
-            <p>Sistema de control de inventario, ventas y bodega.</p>
-        </div>
+    <!-- Marca -->
+    <section class="marca" aria-label="Refaccionaria M&V">
+        <div></div>
 
-        <div class="form-panel">
-            <div class="form-wrapper">
-                <h4>Bienvenido</h4>
-                <p class="subtitle">Inicia sesión con tu usuario para continuar</p>
-
-                {% if form.errors %}
-                <div class="alert alert-custom mb-3">
-                    <i class="fas fa-exclamation-circle"></i>
-                    Usuario o contraseña incorrectos.
-                </div>
-                {% endif %}
-
-                <form method="POST">
-                    {% csrf_token %}
-                    <div class="mb-3">
-                        <label class="form-label">Usuario</label>
-                        <input type="text" name="username" class="form-control" placeholder="Tu usuario" required autofocus>
-                    </div>
-                    <div class="mb-4">
-                        <label class="form-label">Contraseña</label>
-                        <input type="password" name="password" class="form-control" placeholder="••••••••" required>
-                    </div>
-                    <button type="submit" class="btn btn-entrar w-100">
-                        <i class="fas fa-sign-in-alt"></i> Entrar
-                    </button>
-                </form>
+        <div class="logo logo-grande">
+            <div class="logo-sello">M&V</div>
+            <div class="logo-texto">
+                <strong>Refaccionaria M&V</strong>
+                <span>Sistema de gestión</span>
             </div>
         </div>
 
-    </div>
+        <div class="marca-pie">© {% now "Y" %} Refaccionaria M&V</div>
+    </section>
 
+    <!-- Formulario -->
+    <main class="acceso">
+        <div class="tarjeta">
+            <h2>Bienvenido</h2>
+            <p class="subtitulo">Inicia sesión con tu usuario para continuar.</p>
+
+            {% if form.errors %}
+            <div class="alerta-error" role="alert">
+                <i class="fas fa-circle-exclamation"></i>
+                <div>Usuario o contraseña incorrectos. Revisa tus datos e intenta de nuevo.</div>
+            </div>
+            {% endif %}
+
+            <form method="POST" id="formLogin" novalidate>
+                {% csrf_token %}
+                {# Regresa a la página que se quería abrir antes de iniciar sesión #}
+                <input type="hidden" name="next" value="{{ next|default:'' }}">
+
+                <div class="campo">
+                    <label for="usuario">Usuario</label>
+                    <div class="control">
+                        <i class="fas fa-user icono" aria-hidden="true"></i>
+                        <input type="text" id="usuario" name="username" placeholder="Tu usuario"
+                               value="{{ form.username.value|default:'' }}"
+                               autocomplete="username" autocapitalize="none" spellcheck="false"
+                               required {% if not form.username.value %}autofocus{% endif %}>
+                    </div>
+                </div>
+
+                <div class="campo">
+                    <label for="clave">Contraseña</label>
+                    <div class="control">
+                        <i class="fas fa-lock icono" aria-hidden="true"></i>
+                        <input type="password" id="clave" name="password" placeholder="••••••••"
+                               autocomplete="current-password" required
+                               {% if form.username.value %}autofocus{% endif %}>
+                        <button type="button" class="ver-clave" id="btnVerClave" aria-label="Mostrar contraseña" title="Mostrar contraseña">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                    <div class="aviso-mayus" id="avisoMayus"><i class="fas fa-triangle-exclamation"></i> Tienes activadas las MAYÚSCULAS.</div>
+                </div>
+
+                <button type="submit" class="btn-entrar" id="btnEntrar">
+                    <span>Entrar</span> <i class="fas fa-arrow-right"></i>
+                </button>
+            </form>
+
+            <p class="ayuda">¿Olvidaste tu contraseña? Pide al administrador que la restablezca.</p>
+        </div>
+    </main>
+
+</div>
+
+<script>
+    // Mostrar / ocultar contraseña
+    const clave = document.getElementById('clave');
+    const btnVer = document.getElementById('btnVerClave');
+    btnVer.addEventListener('click', () => {
+        const mostrar = clave.type === 'password';
+        clave.type = mostrar ? 'text' : 'password';
+        btnVer.innerHTML = `<i class="fas fa-eye${mostrar ? '-slash' : ''}"></i>`;
+        const texto = mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña';
+        btnVer.setAttribute('aria-label', texto);
+        btnVer.title = texto;
+        clave.focus();
+    });
+
+    // Aviso de Bloq Mayús
+    const avisoMayus = document.getElementById('avisoMayus');
+    ['keydown', 'keyup'].forEach(evt => clave.addEventListener(evt, e => {
+        avisoMayus.classList.toggle('visible', e.getModifierState && e.getModifierState('CapsLock'));
+    }));
+
+    // Evita doble envío y muestra que está entrando
+    document.getElementById('formLogin').addEventListener('submit', function (e) {
+        const usuario = document.getElementById('usuario');
+        if (!usuario.value.trim() || !clave.value) {
+            e.preventDefault();
+            (usuario.value.trim() ? clave : usuario).focus();
+            return;
+        }
+        const btn = document.getElementById('btnEntrar');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> <span>Entrando…</span>';
+    });
+</script>
 </body>
 </html>

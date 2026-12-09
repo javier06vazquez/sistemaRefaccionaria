@@ -1,0 +1,507 @@
+/* =====================================================================
+   Refaccionaria M&V — Estilo de marca (Opción A: Azul rey institucional)
+   Se carga DESPUÉS de template/css/styles.css y sobrescribe sus colores.
+
+   Reglas de uso:
+   - Azul rey  = color de trabajo: acción principal, enlaces, encabezados.
+   - Rojo      = detalle de marca y lo que se pierde (eliminar, agotado, adeudo).
+   - Un solo botón sólido por pantalla (la acción principal).
+     Secundarios: btn-outline-primary. Neutros (Volver/Cancelar): btn-secondary.
+     Eliminar en tablas: btn-outline-danger. Ver detalle: btn-link.
+   - btn-success / btn-info / btn-warning se mantienen por compatibilidad,
+     pero ya se ven en la gama azul (no aparecen verdes, cianes ni amarillos).
+   ===================================================================== */
+
+:root {
+  --mv-azul-900: #172554;
+  --mv-azul-800: #1E3A8A;
+  --mv-azul:     #1E40AF;   /* azul rey */
+  --mv-azul-200: #C7D2FE;
+  --mv-azul-100: #E0E7FF;
+  --mv-azul-50:  #EEF2FF;
+
+  --mv-rojo-800: #B71C1C;
+  --mv-rojo-700: #C62828;
+  --mv-rojo:     #D32F2F;
+  --mv-rojo-200: #F5C2C2;
+  --mv-rojo-50:  #FDECEC;
+
+  --mv-texto:    #0F172A;
+  --mv-gris-600: #475569;
+  --mv-gris-500: #64748B;
+  --mv-gris-300: #CBD5E1;
+  --mv-gris-200: #E2E8F0;
+  --mv-gris-100: #F1F5F9;
+  --mv-fondo:    #F4F6FA;
+
+  /* Variables de la plantilla, por si algún componente las usa */
+  --primary: #1E40AF;
+  --secondary: #64748B;
+  --success: #1E40AF;
+  --info: #1E40AF;
+  --warning: #C62828;
+  --danger: #D32F2F;
+  --blue: #1E40AF;
+  --red: #D32F2F;
+  --primary-soft: #E0E7FF;
+  --danger-soft: #FDECEC;
+}
+
+body { background-color: var(--mv-fondo); }
+
+a { color: var(--mv-azul); }
+a:hover { color: var(--mv-azul-800); }
+
+/* ---------- Barra superior y menú lateral ---------- */
+.topnav {
+  border-top: 3px solid var(--mv-rojo);
+}
+.topnav .navbar-brand { color: var(--mv-azul-800) !important; font-weight: 700; }
+
+.sidenav-light .sidenav-menu .nav-link.active,
+.sidenav-light .sidenav-menu .nav-link.active .nav-link-icon {
+  color: var(--mv-azul) !important;
+}
+.sidenav-light .sidenav-menu .nav-link.active {
+  background-color: var(--mv-azul-50);
+  border-radius: .5rem;
+  font-weight: 600;
+}
+.sidenav-light .sidenav-menu .nav-link:hover,
+.sidenav-light .sidenav-menu .nav-link:hover .nav-link-icon {
+  color: var(--mv-azul) !important;
+}
+
+/* ---------- Encabezado de página ---------- */
+.bg-gradient-primary-to-secondary {
+  background-color: var(--mv-azul) !important;
+  background-image: none !important;
+}
+
+/* Encabezado azul de cada página: mismo estilo que el login,
+   con orillas rojas (franja a la izquierda y aro en la esquina) */
+.page-header.bg-gradient-primary-to-secondary {
+  position: relative;
+  overflow: hidden;
+  background-image:
+    radial-gradient(circle at 88% 10%, rgba(255, 255, 255, .10) 0, rgba(255, 255, 255, 0) 35%),
+    radial-gradient(circle at 8% 100%, rgba(211, 47, 47, .28) 0, rgba(211, 47, 47, 0) 40%),
+    linear-gradient(150deg, var(--mv-azul) 0%, var(--mv-azul-800) 60%, var(--mv-azul-900) 100%) !important;
+  border-left: 6px solid var(--mv-rojo);
+}
+/* Textura de puntos */
+.page-header.bg-gradient-primary-to-secondary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, .10) 1px, transparent 1px);
+  background-size: 22px 22px;
+  pointer-events: none;
+}
+/* Aro rojo en la esquina superior derecha */
+.page-header.bg-gradient-primary-to-secondary::after {
+  content: "";
+  position: absolute;
+  width: 280px;
+  height: 280px;
+  top: -130px;
+  right: -90px;
+  border-radius: 50%;
+  border: 30px solid rgba(211, 47, 47, .35);
+  pointer-events: none;
+}
+.page-header.bg-gradient-primary-to-secondary > * { position: relative; z-index: 1; }
+.page-header-dark .page-header-subtitle { color: #DBE4FF; }
+.page-header-dark .page-header-title .page-header-icon { color: var(--mv-azul-200); }
+
+/* ---------- Botones ---------- */
+.btn { border-radius: .5rem; font-weight: 600; }
+
+/* Principal: azul sólido (btn-success se iguala para mantener un solo tono) */
+.btn-primary,
+.btn-success,
+.btn-info {
+  color: #fff !important;
+  background-color: var(--mv-azul) !important;
+  border-color: var(--mv-azul) !important;
+}
+.btn-primary:hover, .btn-primary:focus,
+.btn-success:hover, .btn-success:focus,
+.btn-info:hover, .btn-info:focus,
+.btn-primary:not(:disabled):not(.disabled):active,
+.btn-success:not(:disabled):not(.disabled):active,
+.btn-info:not(:disabled):not(.disabled):active {
+  background-color: var(--mv-azul-800) !important;
+  border-color: var(--mv-azul-800) !important;
+}
+
+/* Secundario: contorno azul (btn-warning se iguala: ej. "Limpiar") */
+.btn-outline-primary,
+.btn-outline-success,
+.btn-outline-info,
+.btn-warning,
+.btn-outline-warning {
+  color: var(--mv-azul) !important;
+  background-color: #fff !important;
+  border-color: var(--mv-azul) !important;
+}
+.btn-outline-primary:hover,
+.btn-outline-success:hover,
+.btn-outline-info:hover,
+.btn-warning:hover,
+.btn-outline-warning:hover {
+  color: var(--mv-azul-800) !important;
+  background-color: var(--mv-azul-50) !important;
+  border-color: var(--mv-azul-800) !important;
+}
+
+/* Neutro: Volver / Cancelar */
+.btn-secondary,
+.btn-outline-secondary,
+.btn-light {
+  color: var(--mv-gris-600) !important;
+  background-color: #fff !important;
+  border-color: var(--mv-gris-300) !important;
+}
+.btn-secondary:hover,
+.btn-outline-secondary:hover,
+.btn-light:hover {
+  color: var(--mv-texto) !important;
+  background-color: var(--mv-gris-100) !important;
+}
+
+/* Destructivo: rojo sólido (confirmar) y contorno rojo (eliminar en tablas) */
+.btn-danger {
+  color: #fff !important;
+  background-color: var(--mv-rojo) !important;
+  border-color: var(--mv-rojo) !important;
+}
+.btn-danger:hover, .btn-danger:focus {
+  background-color: var(--mv-rojo-800) !important;
+  border-color: var(--mv-rojo-800) !important;
+}
+.btn-outline-danger {
+  color: var(--mv-rojo-700) !important;
+  background-color: #fff !important;
+  border-color: var(--mv-rojo-200) !important;
+}
+.btn-outline-danger:hover {
+  color: var(--mv-rojo-800) !important;
+  background-color: var(--mv-rojo-50) !important;
+  border-color: var(--mv-rojo) !important;
+}
+
+/* Enlace: "Detalle" y acciones de texto */
+.btn-link { color: var(--mv-azul); text-decoration: none; }
+.btn-link:hover { color: var(--mv-azul-800); text-decoration: underline; }
+
+.btn:focus, .btn.focus,
+.form-control:focus, .custom-select:focus {
+  box-shadow: 0 0 0 .2rem rgba(30, 64, 175, .2) !important;
+}
+.form-control:focus, .custom-select:focus { border-color: var(--mv-azul); }
+
+/* Botones de la barra superior en blanco */
+.btn-transparent-dark { color: var(--mv-gris-600); }
+
+/* ---------- Texto ---------- */
+.text-primary, .text-success, .text-info { color: var(--mv-azul) !important; }
+.text-warning { color: var(--mv-rojo-700) !important; }
+.text-danger  { color: var(--mv-rojo-700) !important; }
+.text-secondary { color: var(--mv-gris-500) !important; }
+.text-dark { color: var(--mv-texto) !important; }
+
+/* ---------- Fondos ---------- */
+.bg-primary, .bg-success, .bg-info { background-color: var(--mv-azul) !important; }
+.bg-danger { background-color: var(--mv-rojo) !important; }
+.bg-warning { background-color: var(--mv-rojo-50) !important; color: var(--mv-rojo-800) !important; }
+.bg-secondary { background-color: var(--mv-gris-500) !important; }
+.bg-light { background-color: var(--mv-gris-100) !important; }
+
+/* Clases *-subtle (Bootstrap 5.3) que la plantilla BS4 no trae */
+.bg-primary-subtle, .bg-success-subtle, .bg-info-subtle { background-color: var(--mv-azul-50) !important; }
+.bg-danger-subtle, .bg-warning-subtle { background-color: var(--mv-rojo-50) !important; }
+.bg-secondary-subtle { background-color: var(--mv-gris-100) !important; }
+.border-primary-subtle, .border-success-subtle, .border-info-subtle { border-color: var(--mv-azul-200) !important; }
+.border-danger-subtle, .border-warning-subtle { border-color: var(--mv-rojo-200) !important; }
+.border-secondary-subtle { border-color: var(--mv-gris-300) !important; }
+
+/* ---------- Bordes ---------- */
+.border-primary, .border-success, .border-info { border-color: var(--mv-azul) !important; }
+.border-danger { border-color: var(--mv-rojo) !important; }
+.border-warning { border-color: var(--mv-rojo-200) !important; }
+.border-dark { border-color: var(--mv-texto) !important; }
+
+/* ---------- Etiquetas (badges) ---------- */
+.badge { border-radius: 999px; font-weight: 600; padding: .4em .75em; }
+.badge-primary, .badge-success, .badge-info {
+  color: var(--mv-azul) !important;
+  background-color: var(--mv-azul-50) !important;
+}
+.badge-warning {
+  color: var(--mv-rojo-800) !important;
+  background-color: var(--mv-rojo-50) !important;
+}
+.badge-danger {
+  color: #fff !important;
+  background-color: var(--mv-rojo-700) !important;
+}
+.badge-secondary, .badge-light {
+  color: var(--mv-gris-600) !important;
+  background-color: var(--mv-gris-100) !important;
+}
+
+/* ---------- Avisos (alerts) ---------- */
+.alert { border-radius: .5rem; }
+.alert-primary, .alert-success, .alert-info {
+  color: var(--mv-azul-800);
+  background-color: var(--mv-azul-50);
+  border-color: var(--mv-azul-200);
+}
+.alert-warning, .alert-danger {
+  color: #8E1B1B;
+  background-color: var(--mv-rojo-50);
+  border-color: var(--mv-rojo-200);
+}
+.alert-light, .alert-secondary {
+  color: var(--mv-gris-600);
+  background-color: #fff;
+  border-color: var(--mv-gris-200);
+}
+
+/* ---------- Tarjetas y tablas ---------- */
+.card { border-radius: .75rem; }
+.card-header { color: var(--mv-texto); font-weight: 600; }
+.table thead th {
+  background-color: #F8FAFC;
+  color: var(--mv-gris-600);
+  font-size: .75rem;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+/* Todas las tablas con el mismo diseño que "Movimientos" de crédito:
+   sin líneas verticales, filas separadas por una línea suave. */
+.table { color: var(--mv-texto); font-size: .875rem; }
+.table th,
+.table td {
+  vertical-align: middle;
+  border-top: 0;
+  border-bottom: 1px solid #E2E8F0;
+}
+.table thead th {
+  border-bottom: 1px solid #E2E8F0;
+  font-weight: 600;
+  vertical-align: bottom;
+}
+.table tbody tr:last-child > td { border-bottom: 0; }
+.table-sm th, .table-sm td { padding: .55rem .6rem; }
+.table-bordered,
+.table-bordered th,
+.table-bordered td { border-left: 0; border-right: 0; border-top: 0; }
+.table-bordered { border: 0; }
+.table-striped tbody tr:nth-of-type(odd) { background-color: transparent; }
+.table-hover tbody tr:hover { background-color: #F8FAFC; color: inherit; }
+.table thead.table-dark th,
+.table thead.table-light th { background-color: #F8FAFC; color: var(--mv-gris-600); }
+
+/* Texto principal y secundario dentro de una celda */
+.celda-principal { font-weight: 600; color: var(--mv-texto); }
+.celda-sub { font-size: .78rem; color: var(--mv-gris-500); }
+.celda-monto { text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.celda-acciones { text-align: center; white-space: nowrap; width: 1%; }
+.celda-acciones .btn + .btn { margin-left: .25rem; }
+.table .fila-cancelada { background: #FAFAFB; }
+.table .fila-cancelada > td,
+.table .fila-cancelada .celda-principal { color: #94A3B8 !important; }
+.table .fila-cancelada .celda-monto { text-decoration: line-through; }
+
+/* Cambio de precio: subió (rojo) / bajó (azul) */
+.cambio-precio { font-weight: 600; white-space: nowrap; }
+.cambio-precio small { font-weight: 500; }
+.cambio-precio.sube { color: var(--mv-rojo-700); }
+.cambio-precio.baja { color: var(--mv-azul); }
+
+/* Tabla de detalle dentro de otra (como los conceptos de crédito) */
+.tabla-anidada {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: .5rem;
+  font-size: .8rem;
+  margin-bottom: 0;
+}
+.tabla-anidada thead th { background: transparent; font-size: .7rem; }
+
+/* Controles de DataTables */
+.dataTables_wrapper .dataTables_length,
+.dataTables_wrapper .dataTables_filter,
+.dataTables_wrapper .dataTables_info { font-size: .8rem; color: var(--mv-gris-500); }
+.dataTables_wrapper .dataTables_filter input,
+.dataTables_wrapper .dataTables_length select {
+  border: 1px solid var(--mv-gris-300);
+  border-radius: .5rem;
+  padding: .3rem .6rem;
+  font-size: .85rem;
+}
+.dataTables_wrapper .dataTables_filter input:focus,
+.dataTables_wrapper .dataTables_length select:focus {
+  border-color: var(--mv-azul);
+  box-shadow: 0 0 0 .15rem rgba(30, 64, 175, .15);
+  outline: 0;
+}
+.dataTables_wrapper > .row { margin-left: 0; margin-right: 0; }
+.dataTables_wrapper > .row > [class*="col-"] { padding-left: 0; padding-right: 0; }
+.dataTables_wrapper .dataTables_length label,
+.dataTables_wrapper .dataTables_filter label { display: inline-flex; align-items: center; gap: .5rem; margin-bottom: 0; }
+.dataTables_wrapper .dataTables_length select { width: auto; min-width: 4.75rem; padding-right: 1.75rem; }
+.dataTables_wrapper .dataTables_filter { text-align: right; }
+.dataTables_wrapper .dataTables_filter input { margin-left: 0; min-width: 220px; }
+.dataTables_wrapper .dataTables_paginate { display: flex; justify-content: flex-end; }
+.dataTables_wrapper .dataTables_paginate .pagination { margin: 0; }
+.dataTables_wrapper .dataTables_paginate .page-link { font-size: .8rem; padding: .3rem .65rem; }
+.dataTables_wrapper .dataTables_info { padding-top: .4rem !important; }
+.dataTables_wrapper table.dataTable { margin-top: .75rem !important; margin-bottom: .75rem !important; border-collapse: collapse !important; }
+
+/* Clases de Bootstrap 5 usadas en algunas plantillas (el tema es Bootstrap 4) */
+.text-end { text-align: right !important; }
+.fw-bold { font-weight: 700 !important; }
+.fw-semibold { font-weight: 600 !important; }
+.gap-2 { gap: .5rem; }
+
+/* ---------- Tarjetas de resumen (KPI) ---------- */
+.credito-kpi {
+  height: 100%;
+  background: #fff;
+  border: 1px solid var(--mv-gris-200);
+  border-radius: .75rem;
+  padding: 1rem 1.25rem;
+}
+.credito-kpi-label {
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--mv-gris-500);
+  margin-bottom: .25rem;
+}
+.credito-kpi-valor {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--mv-texto);
+  line-height: 1.2;
+}
+.credito-kpi-sub {
+  font-size: .875rem;
+  font-weight: 500;
+  color: var(--mv-gris-500);
+}
+.credito-kpi-principal {
+  background: var(--mv-azul-50);
+  border-color: var(--mv-azul-200);
+}
+
+/* ---------- Paginación (DataTables) y menús ---------- */
+.page-item.active .page-link {
+  background-color: var(--mv-azul) !important;
+  border-color: var(--mv-azul) !important;
+  color: #fff !important;
+}
+.page-link { color: var(--mv-azul); }
+.page-link:hover { color: var(--mv-azul-800); background-color: var(--mv-azul-50); }
+
+.dropdown-item.active, .dropdown-item:active { background-color: var(--mv-azul); }
+.nav-pills .nav-link.active, .nav-pills .show > .nav-link { background-color: var(--mv-azul); }
+.nav-tabs .nav-link.active { color: var(--mv-azul); border-bottom-color: var(--mv-azul); }
+
+.custom-control-input:checked ~ .custom-control-label::before {
+  background-color: var(--mv-azul);
+  border-color: var(--mv-azul);
+}
+
+/* Select2 */
+.select2-container--default .select2-results__option--highlighted[aria-selected],
+.select2-container--default .select2-results__option--highlighted.select2-results__option--selectable {
+  background-color: var(--mv-azul) !important;
+}
+.select2-container--default.select2-container--focus .select2-selection--multiple,
+.select2-container--default.select2-container--open .select2-selection--single {
+  border-color: var(--mv-azul);
+}
+
+/* ============================================================
+   Novedades (botón de regalo + modal)
+   ============================================================ */
+.btn-novedades { position: relative; }
+.btn-novedades.hay-nuevas { color: var(--mv-rojo) !important; }
+.btn-novedades.hay-nuevas i { animation: mv-regalo 1.6s ease-in-out infinite; }
+.badge-novedades {
+  position: absolute;
+  top: 2px; right: 0;
+  min-width: 18px; height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--mv-rojo);
+  color: #fff;
+  font-size: .68rem; font-weight: 700; line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px #fff;
+}
+@keyframes mv-regalo {
+  0%, 70%, 100% { transform: rotate(0); }
+  75% { transform: rotate(-14deg); }
+  85% { transform: rotate(14deg); }
+  95% { transform: rotate(-6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-novedades.hay-nuevas i { animation: none; }
+}
+
+.modal-novedades { max-width: 560px; }
+.novedades-header {
+  background: linear-gradient(135deg, var(--mv-azul-800), var(--mv-azul));
+  border-bottom: 4px solid var(--mv-rojo);
+}
+.novedades-header .close { opacity: .85; text-shadow: none; }
+.novedades-header .close:hover { opacity: 1; }
+.novedad-item {
+  padding: .9rem 1.25rem;
+  border-bottom: 1px solid #E2E8F0;
+  border-left: 4px solid transparent;
+}
+.novedad-item:last-child { border-bottom: 0; }
+.novedad-item.novedad-nueva {
+  background: var(--mv-azul-50);
+  border-left-color: var(--mv-rojo);
+}
+.novedad-titulo { font-weight: 700; color: var(--mv-texto); }
+.novedad-texto { color: #475569; font-size: .9rem; }
+.novedad-texto p { margin-bottom: .35rem; }
+.novedad-texto p:last-child { margin-bottom: 0; }
+
+/* ============================================================
+   Aviso de borrador recuperado (cambios sin guardar)
+   ============================================================ */
+.aviso-borrador {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding: .75rem 1rem;
+  margin-bottom: 1rem;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  border-left: 4px solid #F59E0B;
+  border-radius: .5rem;
+  color: #78350F;
+}
+.aviso-borrador .aviso-borrador-icono {
+  width: 34px; height: 34px;
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: #FEF3C7;
+  color: #B45309;
+}
+.aviso-borrador .aviso-borrador-texto { flex: 1 1 220px; font-size: .9rem; line-height: 1.35; }
+.aviso-borrador .aviso-borrador-texto strong { display: block; }
+.aviso-borrador .aviso-borrador-acciones { display: flex; gap: .5rem; flex-wrap: wrap; }

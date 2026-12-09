@@ -9,6 +9,7 @@ class LoginRequeridoMiddleware:
     3. Todos los demás SOLO ven las rutas de su rol (negar por defecto).
        Un usuario sin rol no ve nada.
     4. El rol Cliente solo ve /mi-credito/ (su propia cuenta).
+    5. Al entrar a "/" cada rol llega a su propia página de inicio.
     """
 
     RUTAS_PUBLICAS = [
@@ -52,6 +53,7 @@ class LoginRequeridoMiddleware:
             '/producto/producto_detalle/',
             '/producto/producto_crear/',
             '/producto/producto_editar/',
+            '/producto/historial_precios/',
             '/eliminarProducto/',
             '/productos/buscar_ajax/',
             '/inventarioMovimiento/salida/',
@@ -77,8 +79,31 @@ class LoginRequeridoMiddleware:
         ],
     }
 
+    # Página de inicio de cada rol (a donde llega después de iniciar sesión)
+    INICIO_POR_ROL = {
+        'Mostrador': '/dashboard/dashboard/',
+        'Oficina': '/dashboard/dashboard/',
+        'Bodega': '/producto/producto_lista/',
+        'Cliente': '/mi-credito/',
+    }
+
     def __init__(self, get_response):
         self.get_response = get_response
+
+    @staticmethod
+    def _es_cliente_con_cuenta(request, grupos_usuario):
+        """Solo cuenta como cliente si además tiene una cuenta de crédito ligada."""
+        return 'Cliente' in grupos_usuario and getattr(request.user, 'cliente_credito', None) is not None
+
+    def _inicio_del_usuario(self, request, grupos_usuario):
+        """Primera página permitida para el usuario según sus roles (los de trabajo primero)."""
+        for rol in ('Mostrador', 'Oficina', 'Bodega'):
+            if rol in grupos_usuario:
+                return self.INICIO_POR_ROL[rol]
+        if 'Cliente' in grupos_usuario:
+            # Si no tiene cuenta ligada, /mi-credito/ le muestra un aviso claro
+            return self.INICIO_POR_ROL['Cliente']
+        return None
 
     def __call__(self, request):
         ruta_es_publica = any(request.path.startswith(r) for r in self.RUTAS_PUBLICAS)
@@ -98,7 +123,14 @@ class LoginRequeridoMiddleware:
             if any(request.path.startswith(r) for r in self.RUTAS_AUTENTICADAS):
                 return self.get_response(request)
 
-            # 2b. Todos los demás: solo las rutas de SUS roles
+            # 2b. La página de inicio "/" es solo de administradores:
+            #     a los demás se les manda a la página de inicio de su rol.
+            if request.path == '/':
+                inicio = self._inicio_del_usuario(request, grupos_usuario)
+                if inicio:
+                    return redirect(inicio)
+
+            # 2c. Todos los demás: solo las rutas de SUS roles
             permitido = False
             for rol in grupos_usuario:
                 rutas_del_rol = self.RUTAS_PERMITIDAS_POR_ROL.get(rol, [])
@@ -107,8 +139,11 @@ class LoginRequeridoMiddleware:
                     break
 
             if not permitido:
-                # Un cliente que intenta salir de su portal, regresa a él
-                if 'Cliente' in grupos_usuario:
+                # Un cliente (con cuenta) que intenta salir de su portal, regresa a él.
+                # Si solo tiene un rol de trabajo, ve la página de "sin permiso".
+                if self._es_cliente_con_cuenta(request, grupos_usuario) and not (
+                    grupos_usuario & {'Mostrador', 'Oficina', 'Bodega'}
+                ):
                     return redirect('/mi-credito/')
                 return render(request, 'errors/sin_permiso.html', status=403)
         return self.get_response(request)

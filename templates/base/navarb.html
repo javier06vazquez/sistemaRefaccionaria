@@ -8,11 +8,13 @@
     </form>
 
     <ul class="navbar-nav align-items-center ml-auto">
-        {% if novedad %}
+        {% if user.is_authenticated %}
         <li class="nav-item mr-3">
-        <a class="btn btn-icon btn-transparent-dark" href="#"
-            data-toggle="modal" data-target="#modalNovedades" title="Novedades">
+        <a class="btn btn-icon btn-transparent-dark btn-novedades{% if novedades_sin_ver %} hay-nuevas{% endif %}" href="#"
+            data-toggle="modal" data-target="#modalNovedades"
+            title="Novedades" aria-label="Novedades{% if novedades_sin_ver %} ({{ novedades_sin_ver }} sin ver){% endif %}">
             <i class="fas fa-gift"></i>
+            {% if novedades_sin_ver %}<span class="badge-novedades" id="badgeNovedades">{{ novedades_sin_ver }}</span>{% endif %}
         </a>
         </li>
         {% endif %}

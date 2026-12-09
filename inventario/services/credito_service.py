@@ -1,9 +1,79 @@
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Sum, Max, Q, Value, DecimalField
+from django.db.models.functions import Coalesce
 from inventario.models import ClienteCredito, MovimientoCredito, Producto
 from decimal import Decimal, InvalidOperation
 
+_CERO = Value(Decimal('0'), output_field=DecimalField(max_digits=14, decimal_places=2))
+
+
+def _conceptos_con_subtotal(productos, nombres_producto=None):
+    """
+    Copia los conceptos de un cargo agregando 'subtotal' (cantidad x precio) para mostrarlos en tabla.
+    nombres_producto: {producto_id: nombre}, para las ventas a crédito antiguas que se guardaron
+    solo con producto_id y sin 'concepto'.
+    """
+    resultado = []
+    for item in productos or []:
+        fila = dict(item)  # copia: no se toca el JSON guardado en el movimiento
+        if not str(fila.get('concepto') or '').strip():
+            fila['concepto'] = (nombres_producto or {}).get(fila.get('producto_id')) or 'Producto sin nombre'
+        try:
+            fila['subtotal'] = Decimal(str(item.get('cantidad') or 0)) * Decimal(str(item.get('precio') or 0))
+        except (InvalidOperation, TypeError):
+            fila['subtotal'] = None
+        resultado.append(fila)
+    return resultado
+
+
+def _anotar_resumen(queryset):
+    """Agrega a cada cliente sus totales y fechas clave (ignora cancelados), en una sola consulta."""
+    vivos = Q(movimientos__cancelado=False)
+    return queryset.annotate(
+        total_cargado=Coalesce(Sum('movimientos__monto', filter=vivos & Q(movimientos__tipo='CARGO')), _CERO),
+        total_abonado=Coalesce(Sum('movimientos__monto', filter=vivos & Q(movimientos__tipo='ABONO')), _CERO),
+        ultimo_pago=Max('movimientos__fecha', filter=vivos & Q(movimientos__tipo='ABONO')),
+        ultimo_movimiento=Max('movimientos__fecha', filter=vivos),
+    )
+
+
 class CreditoService:
+
+    @staticmethod
+    def clientes_con_resumen():
+        """
+        Clientes activos con saldo, totales y último pago, ordenados por mayor deuda.
+        Devuelve una lista de dicts: {cliente, saldo, total_cargado, total_abonado, ultimo_pago, ultimo_movimiento}
+        """
+        clientes = _anotar_resumen(ClienteCredito.objects.filter(activo=True))
+        resultado = [
+            {
+                'cliente': c,
+                'saldo': c.total_cargado - c.total_abonado,
+                'total_cargado': c.total_cargado,
+                'total_abonado': c.total_abonado,
+                'ultimo_pago': c.ultimo_pago,
+                'ultimo_movimiento': c.ultimo_movimiento,
+            }
+            for c in clientes
+        ]
+        resultado.sort(key=lambda item: (-item['saldo'], item['cliente'].nombre.lower()))
+        return resultado
+
+    @staticmethod
+    def resumen_cliente(cliente):
+        """Totales de un cliente para las tarjetas del detalle (ignora cancelados)."""
+        c = _anotar_resumen(ClienteCredito.objects.filter(id=cliente.id)).get()
+        ultimo_abono = (
+            MovimientoCredito.objects.filter(cliente=cliente, tipo='ABONO', cancelado=False)
+            .order_by('-fecha').first()
+        )
+        return {
+            'total_cargado': c.total_cargado,
+            'total_abonado': c.total_abonado,
+            'ultimo_pago': ultimo_abono.fecha if ultimo_abono else None,
+            'ultimo_pago_monto': ultimo_abono.monto if ultimo_abono else None,
+        }
 
     @staticmethod
     def calcular_saldo(cliente):
@@ -73,7 +143,7 @@ class CreditoService:
                 saldo += m.monto if m.tipo == 'CARGO' else -m.monto
             resultado.append({
                 'id': m.id,
-                'fecha': m.fecha, 'tipo': m.tipo, 'concepto': m.concepto.replace('', '\n') if m.concepto else '',
+                'fecha': m.fecha, 'tipo': m.tipo, 'concepto': m.concepto or '',
                 'cargo': m.monto if m.tipo == 'CARGO' else None,
                 'abono': m.monto if m.tipo == 'ABONO' else None,
                 'saldo': saldo, 'usuario': m.usuario,
@@ -109,21 +179,38 @@ class CreditoService:
 
             movimientos_rango.append(m)
 
+        # Nombres de producto para los conceptos guardados sin texto (una sola consulta)
+        ids_sin_nombre = {
+            item.get('producto_id')
+            for m in movimientos_rango for item in (m.productos_json or [])
+            if item.get('producto_id') and not str(item.get('concepto') or '').strip()
+        }
+        nombres = dict(Producto.objects.filter(id__in=ids_sin_nombre).values_list('id', 'nombre')) if ids_sin_nombre else {}
+
         saldo = saldo_inicial
         resultado = []
         for m in movimientos_rango:
             if not m.cancelado:
                 saldo += m.monto if m.tipo == 'CARGO' else -m.monto
             resultado.append({
-                'id': m.id, 'fecha': m.fecha, 'tipo': m.tipo, 'concepto': m.concepto.replace('', '\n') if m.concepto else '',
+                'id': m.id, 'fecha': m.fecha, 'tipo': m.tipo, 'concepto': m.concepto or '',
                 'cargo': m.monto if m.tipo == 'CARGO' else None,
                 'abono': m.monto if m.tipo == 'ABONO' else None,
                 'saldo': saldo, 'cancelado': m.cancelado,
-                'productos': m.productos_json,   # 👈 agregar esta línea en ambas funciones
-
+                'productos': _conceptos_con_subtotal(m.productos_json, nombres),
             })
 
         return {'saldo_inicial': saldo_inicial, 'movimientos': resultado, 'saldo_final': saldo}
+
+    @staticmethod
+    def meses_con_movimientos(cliente):
+        """Primer día de cada mes en que el cliente tuvo movimientos, del más reciente al más antiguo."""
+        from django.db.models.functions import TruncMonth
+        return list(
+            MovimientoCredito.objects.filter(cliente=cliente)
+            .annotate(mes=TruncMonth('fecha')).values_list('mes', flat=True)
+            .distinct().order_by('-mes')
+        )
 
     @staticmethod
     def saldo_total_todos_los_clientes():

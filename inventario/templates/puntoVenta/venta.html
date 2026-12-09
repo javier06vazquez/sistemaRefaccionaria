@@ -115,7 +115,7 @@
         <button class="btn btn-outline-danger w-100 w-md-auto" onclick="limpiar()">
           <i class="fas fa-trash"></i> Limpiar
         </button>
-        <button class="btn btn-success btn-lg w-100 w-md-auto" id="btnCobrar" onclick="cobrar()">
+        <button class="btn btn-primary btn-lg w-100 w-md-auto" id="btnCobrar" onclick="cobrar()">
           <i class="fas fa-check-circle"></i> Cobrar
         </button>
       </div>
@@ -214,13 +214,13 @@
 
     const btnCobrar = document.getElementById("btnCobrar");
     if (modo === "credito") {
-      btnCobrar.classList.remove("btn-success");
+      btnCobrar.classList.remove("btn-primary");
       btnCobrar.classList.add("btn-danger");
       btnCobrar.innerHTML =
         '<i class="fas fa-hand-holding-usd"></i> Registrar venta a crédito';
     } else {
       btnCobrar.classList.remove("btn-danger");
-      btnCobrar.classList.add("btn-success");
+      btnCobrar.classList.add("btn-primary");
       btnCobrar.innerHTML = '<i class="fas fa-check-circle"></i> Cobrar';
     }
   }
@@ -564,7 +564,7 @@
       icon: esCredito ? "warning" : "question",
       showCancelButton: true,
       confirmButtonText: esCredito ? "Sí, registrar" : "Sí, cobrar",
-      confirmButtonColor: esCredito ? "#d63131" : "#1cc88a",
+      confirmButtonColor: esCredito ? "#D32F2F" : "#1E40AF",
     }).then((result) => {
       if (!result.isConfirmed) return;
 

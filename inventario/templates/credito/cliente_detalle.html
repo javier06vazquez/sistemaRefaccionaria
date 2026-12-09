@@ -13,12 +13,12 @@
       <span><i class="fas fa-user-tie text-primary"></i> {{ cliente.nombre }}</span>
       <div class="d-flex flex-wrap align-items-center">
           <a href="{% if es_portal %}{% url 'inventario:mi_credito_pdf' %}{% else %}{% url 'inventario:detalle_cliente_credito_pdf' cliente.id %}{% endif %}"
-            target="_blank" class="btn btn-primary btn-sm mr-3 mb-2">
+            target="_blank" class="btn btn-outline-primary btn-sm mr-3 mb-2">
               <i class="bi bi-file-earmark-pdf-fill mr-1"></i>
               Estado de Cuenta
           </a>
           <a href="{% if es_portal %}{% url 'inventario:mi_credito_corte' %}{% else %}{% url 'inventario:corte_saldo_cliente_pdf' cliente.id %}{% endif %}"
-            target="_blank" class="btn btn-success btn-sm mr-3 mb-2">
+            target="_blank" class="btn btn-outline-primary btn-sm mr-3 mb-2">
               <i class="bi bi-calculator-fill mr-1"></i>
               Corte de saldo
           </a>
@@ -33,58 +33,196 @@
     </div>
     
     <div class="card-body">
-      <div class="row g-2 mb-4">
-        <div class="col-md-4">
-          <div class="border rounded p-3 text-center">
-            <div class="text-muted small">{% if es_portal %}Tu saldo{% else %}Saldo actual (te debe){% endif %}</div>
-            <div class="h3 {% if saldo_actual > 0 %}text-danger{% else %}text-success{% endif %}">
-              ${{ saldo_actual|intcomma }}
+
+      <!-- ===== Datos del cliente ===== -->
+      {% if cliente.telefono or cliente.contacto or cliente.notas %}
+      <div class="d-flex flex-wrap small text-muted mb-3">
+        {% if cliente.telefono %}
+        <span class="mr-4 mb-1"><i class="fas fa-phone mr-1"></i>{{ cliente.telefono }}</span>
+        {% endif %}
+        {% if cliente.contacto %}
+        <span class="mr-4 mb-1"><i class="fas fa-user mr-1"></i>{{ cliente.contacto }}</span>
+        {% endif %}
+        {% if cliente.notas %}
+        <span class="mb-1"><i class="fas fa-sticky-note mr-1"></i>{{ cliente.notas }}</span>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <!-- ===== Resumen ===== -->
+      <div class="row mb-4">
+        <div class="col-6 col-lg-3 mb-2">
+          <div class="credito-kpi credito-kpi-principal">
+            <div class="credito-kpi-label">{% if es_portal %}Tu saldo{% else %}Saldo actual{% endif %}</div>
+            <div class="credito-kpi-valor {% if saldo_actual > 0 %}text-danger{% else %}text-primary{% endif %}">
+              ${{ saldo_actual|floatformat:2|intcomma }}
+            </div>
+            <div class="credito-kpi-sub">
+              {% if saldo_actual > 0 %}{% if es_portal %}por pagar{% else %}te debe{% endif %}{% elif saldo_actual < 0 %}a favor{% else %}al corriente{% endif %}
             </div>
           </div>
         </div>
-        <div class="col-md-8 d-flex align-items-center gap-2">                      
-          <button class="btn btn-danger flex-fill" onclick="abrirMovimiento('CARGO')">
-            <i class="fas fa-plus-circle"></i> Registrar envío (cargo)
-          </button>
+        {% if resumen %}
+        <div class="col-6 col-lg-3 mb-2">
+          <div class="credito-kpi">
+            <div class="credito-kpi-label">Total cargado</div>
+            <div class="credito-kpi-valor">${{ resumen.total_cargado|floatformat:2|intcomma }}</div>
+            <div class="credito-kpi-sub">envíos a crédito</div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3 mb-2">
+          <div class="credito-kpi">
+            <div class="credito-kpi-label">Total abonado</div>
+            <div class="credito-kpi-valor">${{ resumen.total_abonado|floatformat:2|intcomma }}</div>
+            <div class="credito-kpi-sub">pagos recibidos</div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3 mb-2">
+          <div class="credito-kpi">
+            <div class="credito-kpi-label">Último pago</div>
+            {% if resumen.ultimo_pago %}
+            <div class="credito-kpi-valor">${{ resumen.ultimo_pago_monto|floatformat:2|intcomma }}</div>
+            <div class="credito-kpi-sub">{{ resumen.ultimo_pago|date:"d/m/Y" }} · hace {{ resumen.ultimo_pago|timesince }}</div>
+            {% else %}
+            <div class="credito-kpi-valor text-muted">—</div>
+            <div class="credito-kpi-sub">sin pagos registrados</div>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- ===== Acciones ===== -->
+      <div class="d-flex flex-wrap mb-4">
+        {% if not es_portal %}
+        <button class="btn btn-primary mr-2 mb-2" onclick="abrirMovimiento('ABONO')">
+          <i class="fas fa-hand-holding-usd"></i> Registrar pago (abono)
+        </button>
+        {% endif %}
+        <button class="btn btn-danger mb-2" onclick="abrirMovimiento('CARGO')">
+          <i class="fas fa-plus-circle"></i> Registrar envío (cargo)
+        </button>
+      </div>
+
+      <!-- ===== Filtros (solo administrador) ===== -->
+      {% if not es_portal %}
+      <form method="get" id="formFiltros" class="d-flex flex-wrap align-items-end mb-3">
+        <div class="mr-3 mb-2">
+          <label for="selMes" class="small text-muted mb-1">Mes</label>
+          <select id="selMes" name="mes" class="custom-select custom-select-sm" style="min-width: 170px;"
+            onchange="filtrarPorMes()">
+            <option value="">Todos los meses</option>
+            {% for mes in meses %}
+            <option value="{{ mes|date:'Y-m' }}" {% if mes|date:'Y-m' == mes_seleccionado %}selected{% endif %}>
+              {{ mes|date:"F Y"|capfirst }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mr-2 mb-2">
+          <label for="fecha_inicio" class="small text-muted mb-1">Desde</label>
+          <input type="date" id="fecha_inicio" name="fecha_inicio" value="{{ fecha_inicio|default:'' }}" class="form-control form-control-sm">
+        </div>
+        <div class="mr-2 mb-2">
+          <label for="fecha_fin" class="small text-muted mb-1">Hasta</label>
+          <input type="date" id="fecha_fin" name="fecha_fin" value="{{ fecha_fin|default:'' }}" class="form-control form-control-sm">
+        </div>
+        <input type="hidden" name="cancelados" id="inputCancelados" value="{% if mostrar_cancelados %}1{% endif %}">
+        <button type="submit" class="btn btn-outline-primary btn-sm mr-2 mb-2" onclick="document.getElementById('selMes').value='';">
+          <i class="fas fa-filter"></i> Filtrar
+        </button>
+        {% if filtrando %}
+        <a href="{% url 'inventario:detalle_cliente_credito' cliente.id %}{% if mostrar_cancelados %}?cancelados=1{% endif %}" class="btn btn-link btn-sm mb-2">Quitar filtro</a>
+        {% endif %}
+      </form>
+
+      <!-- Resumen del periodo filtrado -->
+      {% if resumen_periodo %}
+      <div class="resumen-periodo mb-3">
+        <div class="resumen-periodo-titulo">
+          {% if mes_seleccionado %}{{ fecha_inicio_obj|date:"F Y"|capfirst }}{% else %}{% if fecha_inicio_obj %}{{ fecha_inicio_obj|date:"d/m/Y" }}{% else %}Inicio{% endif %} — {% if fecha_fin_obj %}{{ fecha_fin_obj|date:"d/m/Y" }}{% else %}hoy{% endif %}{% endif %}
+        </div>
+        <div class="resumen-periodo-datos">
+          <div><span>Inició con</span><strong>${{ resumen_periodo.saldo_inicial|floatformat:2|intcomma }}</strong></div>
+          <div class="resumen-periodo-op">+</div>
+          <div><span>Cargos</span><strong class="text-danger">${{ resumen_periodo.cargos|floatformat:2|intcomma }}</strong></div>
+          <div class="resumen-periodo-op">−</div>
+          <div><span>Abonos</span><strong class="text-primary">${{ resumen_periodo.abonos|floatformat:2|intcomma }}</strong></div>
+          <div class="resumen-periodo-op">=</div>
+          <div><span>Cerró con</span><strong>${{ resumen_periodo.saldo_final|floatformat:2|intcomma }}</strong></div>
+        </div>
+      </div>
+      {% endif %}
+      {% endif %}
+
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+        <h6 class="mb-2 font-weight-bold text-dark">Movimientos</h6>
+        <div class="d-flex flex-wrap align-items-center">
           {% if not es_portal %}
-          <button class="btn btn-success flex-fill" onclick="abrirMovimiento('ABONO')">
-            <i class="fas fa-hand-holding-usd"></i> Registrar pago (abono)
-          </button>
+          <div class="custom-control custom-switch mr-3 mb-2">
+            <input type="checkbox" class="custom-control-input" id="chkCancelados"
+              {% if mostrar_cancelados %}checked{% endif %} onchange="toggleCancelados(this.checked)">
+            <label class="custom-control-label small" for="chkCancelados">
+              Mostrar cancelados{% if num_cancelados %} ({{ num_cancelados }}){% endif %}
+            </label>
+          </div>
           {% endif %}
+          <button type="button" class="btn btn-link btn-sm p-0 mb-2" id="btnExpandirTodo" onclick="expandirTodo()">
+            <i class="fas fa-list mr-1"></i><span>Mostrar todos los conceptos</span>
+          </button>
         </div>
       </div>
 
       <div class="table-responsive">
-        <table class="table table-sm table-bordered">
-          <thead class="table-light text-center small text-uppercase text-muted">
+        <table class="table table-sm table-hover align-middle tabla-movimientos">
+          <thead>
             <tr>
-              <th>Fecha</th>
+              <th style="width: 110px;">Fecha</th>
               <th>Concepto</th>
-              <th>Cargo</th>
-              <th>Abono</th>
-              <th>Saldo</th>
-              <th>ACCIONES</th>
+              <th class="text-right">Cargo</th>
+              <th class="text-right">Abono</th>
+              <th class="text-right">Saldo</th>
+              <th class="text-center">Acciones</th>
             </tr>
           </thead>
           <tbody>
             {% for m in movimientos %}
-            <tr class="{% if m.cancelado %}text-muted{% endif %}"
-              style="{% if m.cancelado %}text-decoration: line-through;{% endif %}">
-              <td class="small">{{ m.fecha|date:"d/m/Y H:i" }}</td>
-              <td class="small">
-                {% if m.productos %}
-                {% for item in m.productos %}
-                {{ item.concepto }}{% if not forloop.last %}<br>{% endif %}
-                {% endfor %}
-                {% else %}
-                {{ m.concepto|default:"—" }}
-                {% endif %}
-                {% if m.cancelado %}<span class="badge badge-secondary ml-1">Cancelado</span>{% endif %}
+            <tr id="mov-{{ m.id }}" class="fila-movimiento{% if m.cancelado %} fila-cancelada{% endif %}">
+              <td class="small text-nowrap">
+                {{ m.fecha|date:"d/m/Y" }}
+                <div class="text-muted">{{ m.fecha|date:"H:i" }}</div>
               </td>
-              <td class="text-center text-danger">{{ m.cargo|default:"—"|intcomma }}</td>
-              <td class="text-center text-success">{{ m.abono|default:"—"|intcomma }}</td>
-              <td class="text-center font-weight-bold">${{ m.saldo|intcomma }}</td>
-              <td class="text-center">
+              <td class="small">
+                <div class="d-flex align-items-start">
+                  {% if m.tipo == 'CARGO' %}
+                  <span class="badge badge-warning mr-2 mt-1">Cargo</span>
+                  {% else %}
+                  <span class="badge badge-primary mr-2 mt-1">Abono</span>
+                  {% endif %}
+                  <div class="concepto-celda">
+                    {% with num=m.productos|length %}
+                    {% if num > 1 %}
+                      <div class="text-truncate concepto-principal" title="{{ m.productos.0.concepto }}">{{ m.productos.0.concepto }}</div>
+                      <button type="button" class="btn btn-link btn-sm p-0 btn-ver-conceptos"
+                        data-target="conceptos-{{ m.id }}" aria-expanded="false" aria-controls="conceptos-{{ m.id }}"
+                        onclick="toggleConceptos(this)">
+                        <i class="fas fa-chevron-down mr-1"></i>+{{ num|add:"-1" }} concepto{{ num|add:"-1"|pluralize }} más
+                      </button>
+                    {% elif num == 1 %}
+                      <div class="text-truncate concepto-principal" title="{{ m.productos.0.concepto }}">{{ m.productos.0.concepto }}</div>
+                      <div class="text-muted">{{ m.productos.0.cantidad }} × ${{ m.productos.0.precio|floatformat:2|intcomma }}</div>
+                    {% else %}
+                      <div class="concepto-principal">{{ m.concepto|default:"Pago recibido"|truncatechars:80 }}</div>
+                    {% endif %}
+                    {% endwith %}
+                  </div>
+                  {% if m.cancelado %}<span class="badge badge-secondary ml-1">Cancelado</span>{% endif %}
+                </div>
+              </td>
+              <td class="text-right text-danger">{% if m.cargo %}${{ m.cargo|floatformat:2|intcomma }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+              <td class="text-right text-primary">{% if m.abono %}${{ m.abono|floatformat:2|intcomma }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+              <td class="text-right font-weight-bold">{% if m.cancelado %}<span class="text-muted">—</span>{% else %}${{ m.saldo|floatformat:2|intcomma }}{% endif %}</td>
+              <td class="text-center text-nowrap">
                 {% if es_portal %}
                   {% if m.tipo == 'CARGO' and not m.cancelado and m.productos %}
                   <button type="button" class="btn btn-outline-primary btn-sm"
@@ -94,9 +232,9 @@
                   {% endif %}
                 {% else %}
                   {% if m.tipo == 'CARGO' %}
-                  <a href="{% url 'inventario:nota_credito_pdf' m.id %}" target="_blank" class="btn btn-primary btn-sm mr-1"
+                  <a href="{% url 'inventario:nota_credito_pdf' m.id %}" target="_blank" class="btn btn-outline-primary btn-sm mr-1"
                     title="Imprimir nota">
-                    <i class="fas fa-print"></i> Imprimir
+                    <i class="fas fa-print"></i> 
                   </a>
                   {% endif %}
 
@@ -108,19 +246,56 @@
                   {% endif %}
 
                   {% if not m.cancelado %}
-                  <button type="button" class="btn btn-danger btn-sm" onclick="cancelarMovimiento({{ m.id }})"
-                    title="Cancelar movimiento">
-                    <i class="fas fa-times-circle"></i> Cancelar
+                  <button type="button" class="btn btn-outline-danger btn-sm" onclick="cancelarMovimiento({{ m.id }})"
+                    title="Cancelar movimiento" aria-label="Cancelar movimiento">
+                    <i class="fas fa-times-circle"></i>
                   </button>
                   {% endif %}
                 {% endif %}
               </td>
             </tr>
+            {% if m.productos|length > 1 %}
+            <!-- Desglose del cargo: oculto hasta que se da clic en "+N conceptos más" -->
+            <tr id="conceptos-{{ m.id }}" class="fila-conceptos{% if m.cancelado %} fila-cancelada{% endif %}" style="display: none;">
+              <td></td>
+              <td colspan="5">
+                <table class="table table-sm mb-0 tabla-conceptos">
+                  <thead>
+                    <tr>
+                      <th>Concepto</th>
+                      <th class="text-center">Cant.</th>
+                      <th class="text-right">Precio</th>
+                      <th class="text-right">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for item in m.productos %}
+                    <tr>
+                      <td>{{ item.concepto }}</td>
+                      <td class="text-center">{{ item.cantidad }}</td>
+                      <td class="text-right text-nowrap">${{ item.precio|floatformat:2|intcomma }}</td>
+                      <td class="text-right text-nowrap subtotal">{% if item.subtotal is not None %}${{ item.subtotal|floatformat:2|intcomma }}{% else %}—{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+            {% endif %}
             {% empty %}
             <tr>
-              <td colspan="6" class="text-center text-muted py-4">Sin movimientos registrados.</td>
+              <td colspan="6" class="text-center text-muted py-4">
+                {% if filtrando %}No hay movimientos en ese periodo.{% else %}Sin movimientos registrados.{% endif %}
+              </td>
             </tr>
             {% endfor %}
+            {% if fecha_inicio %}
+            <tr class="table-light">
+              <td colspan="4" class="small text-muted">Saldo anterior al {{ fecha_inicio_obj|date:"d/m/Y" }}</td>
+              <td class="text-right font-weight-bold">${{ saldo_inicial_periodo|floatformat:2|intcomma }}</td>
+              <td></td>
+            </tr>
+            {% endif %}
           </tbody>
         </table>
       </div>
@@ -128,6 +303,74 @@
     </div>
   </div>
 </div>
+
+<style>
+  .tabla-movimientos .concepto-celda { min-width: 0; max-width: 420px; }
+  .tabla-movimientos .concepto-principal { font-weight: 500; color: #0F172A; }
+  .tabla-movimientos .btn-ver-conceptos { font-size: .8rem; font-weight: 600; }
+  .tabla-movimientos .btn-ver-conceptos i { transition: transform .15s ease; }
+  .tabla-movimientos .btn-ver-conceptos[aria-expanded="true"] i { transform: rotate(180deg); }
+  .tabla-movimientos tr.fila-abierta > td { border-bottom: 0; }
+  .tabla-movimientos .fila-conceptos > td { border-top: 0; padding-top: 0; }
+  .tabla-movimientos .tabla-conceptos {
+    width: auto;
+    min-width: 380px;
+    max-width: 560px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: .4rem;
+    font-size: .78rem;
+    color: #334155;
+  }
+  .tabla-movimientos .tabla-conceptos th,
+  .tabla-movimientos .tabla-conceptos td {
+    padding: .25rem .6rem;
+    line-height: 1.3;
+    color: inherit;
+  }
+  .tabla-movimientos .tabla-conceptos thead th {
+    background: transparent;
+    font-size: .65rem;
+    color: #64748B;
+    border-top: 0;
+    padding-top: .35rem;
+    padding-bottom: .3rem;
+  }
+  .tabla-movimientos .tabla-conceptos tbody td { border-bottom: 1px dashed #E2E8F0; }
+  .tabla-movimientos .tabla-conceptos tbody tr:last-child td { border-bottom: 0; }
+  .tabla-movimientos .tabla-conceptos td.subtotal { font-weight: 600; color: #0F172A; }
+
+  /* Cancelados: tachados solo en los datos, los botones se leen normal */
+  .tabla-movimientos .fila-cancelada { background: #FAFAFB; }
+  .tabla-movimientos .fila-cancelada > td { color: #94A3B8 !important; }
+  .tabla-movimientos .fila-cancelada > td:nth-child(-n+4) .concepto-principal,
+  .tabla-movimientos .fila-cancelada > td:nth-child(3),
+  .tabla-movimientos .fila-cancelada > td:nth-child(4) { text-decoration: line-through; }
+
+  /* Totales del modal de cargo */
+  .totales-cargo { margin-left: auto; max-width: 280px; font-size: .9rem; }
+  .totales-cargo > div { display: flex; justify-content: space-between; padding: .15rem 0; color: #475569; }
+  .totales-cargo .total-final { border-top: 1px solid #E2E8F0; margin-top: .25rem; padding-top: .4rem; font-weight: 700; font-size: 1.15rem; color: #0F172A; }
+  #tablaConceptos .input-group-text { padding: .25rem .45rem; background: #F1F5F9; color: #64748B; }
+
+  /* Resumen del periodo filtrado */
+  .resumen-periodo {
+    border: 1px solid #C7D2FE;
+    background: #EEF2FF;
+    border-radius: .75rem;
+    padding: .75rem 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .resumen-periodo-titulo { font-weight: 700; color: #1E3A8A; margin: .25rem 1rem .25rem 0; }
+  .resumen-periodo-datos { display: flex; flex-wrap: wrap; align-items: center; }
+  .resumen-periodo-datos > div { display: flex; flex-direction: column; margin: .25rem .5rem; }
+  .resumen-periodo-datos span { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: #64748B; }
+  .resumen-periodo-datos strong { font-size: 1.05rem; color: #0F172A; }
+  .resumen-periodo-datos .resumen-periodo-op { color: #94A3B8; font-weight: 700; font-size: 1.1rem; }
+</style>
 
 <!-- MODAL REGISTRAR MOVIMIENTO -->
 <div class="modal fade" id="modalMovimiento" tabindex="-1">
@@ -158,10 +401,11 @@
             <table class="table table-sm align-middle" id="tablaConceptos">
               <thead class="table-light small text-uppercase text-muted">
                 <tr>
-                  <th style="width:45%">Concepto</th>
-                  <th style="width:15%">Cantidad</th>
-                  <th style="width:20%">Precio</th>
-                  <th style="width:15%">Subtotal</th>
+                  <th style="width:33%">Concepto</th>
+                  <th style="width:11%">Cantidad</th>
+                  <th style="width:18%">Precio sin IVA</th>
+                  <th style="width:18%">Precio con IVA</th>
+                  <th style="width:15%" class="text-right">Subtotal</th>
                   <th style="width:5%"></th>
                 </tr>
               </thead>
@@ -175,9 +419,15 @@
             <i class="fas fa-plus"></i> Agregar concepto
           </button>
 
-          <div class="d-flex justify-content-end align-items-center border-top pt-2">
-            <span class="mr-3 font-weight-bold">Total:</span>
-            <span class="h5 mb-0 text-danger" id="totalCargo">$0.00</span>
+          <p class="small text-muted mb-2">
+            <i class="fas fa-info-circle mr-1"></i>
+            Escribe el precio <strong>sin IVA</strong> o <strong>con IVA</strong> y el otro se calcula solo (IVA 16%).
+          </p>
+
+          <div class="totales-cargo border-top pt-2">
+            <div><span>Subtotal sin IVA</span><span id="totalSinIva">$0.00</span></div>
+            <div><span>IVA 16%</span><span id="totalIva">$0.00</span></div>
+            <div class="total-final"><span>Total</span><span class="text-danger" id="totalCargo">$0.00</span></div>
           </div>
         </div>
 
@@ -198,7 +448,7 @@
 
 {% endblock %}
 {% block script %}
-<script src="{% static 'js/borrador.js' %}"></script>
+<script src="{% static 'js/borrador.js' %}?v=2"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
   let tipoActual = null;
@@ -210,6 +460,55 @@
   const CLAVE_BORRADOR_CARGO = 'borrador_cargo_{{ cliente.id }}_{{ request.user.id }}';
 
     const ES_PORTAL = {{ es_portal|yesno:"true,false" }};
+  const SALDO_ACTUAL = {{ saldo_actual|floatformat:"2u" }}; // sin comas de miles, para usarlo en JS
+
+  // ===== Desplegar / ocultar los conceptos de un cargo =====
+  function abrirConceptos(boton, abrir) {
+    const fila = document.getElementById(boton.dataset.target);
+    if (!fila) return;
+    fila.style.display = abrir ? '' : 'none';
+    boton.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+    boton.closest('tr').classList.toggle('fila-abierta', abrir);
+  }
+
+  function toggleConceptos(boton) {
+    abrirConceptos(boton, boton.getAttribute('aria-expanded') !== 'true');
+    actualizarBotonExpandir();
+  }
+
+  function expandirTodo() {
+    const botones = document.querySelectorAll('.btn-ver-conceptos');
+    const algunoCerrado = Array.from(botones).some((b) => b.getAttribute('aria-expanded') !== 'true');
+    botones.forEach((b) => abrirConceptos(b, algunoCerrado));
+    actualizarBotonExpandir();
+  }
+
+  function actualizarBotonExpandir() {
+    const btn = document.getElementById('btnExpandirTodo');
+    const botones = document.querySelectorAll('.btn-ver-conceptos');
+    if (botones.length === 0) { btn.style.display = 'none'; return; } // ningún cargo con varios conceptos
+    const todosAbiertos = Array.from(botones).every((b) => b.getAttribute('aria-expanded') === 'true');
+    btn.querySelector('span').textContent = todosAbiertos ? 'Ocultar conceptos' : 'Mostrar todos los conceptos';
+  }
+
+  actualizarBotonExpandir();
+
+  // ===== Filtros que recargan la página =====
+  function filtrarPorMes() {
+    // Elegir un mes reemplaza el rango Desde/Hasta
+    document.getElementById('fecha_inicio').value = '';
+    document.getElementById('fecha_fin').value = '';
+    document.getElementById('formFiltros').submit();
+  }
+
+  function toggleCancelados(mostrar) {
+    document.getElementById('inputCancelados').value = mostrar ? '1' : '';
+    document.getElementById('formFiltros').submit(); // conserva mes / fechas elegidos
+  }
+
+  function formatoMoneda(n) {
+    return '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
 
   function urlObtenerMovimiento(id) {
     return ES_PORTAL ? `/mi-credito/movimiento/${id}/` : `/credito/movimiento/${id}/obtener/`;
@@ -233,6 +532,7 @@
 
     document.querySelectorAll('#filasConceptos tr').forEach((fila, i) => {
       fila.querySelector('.precio-input').readOnly = true;   // precio: solo lectura
+      fila.querySelector('.precio-sin-iva-input').readOnly = true;
       fila.querySelector('button').style.display = 'none';  // sin botón de quitar
 
       if (productosServidor[i] && productosServidor[i].bloqueado) {
@@ -245,6 +545,7 @@
   function abrirMovimiento(tipo) {
     movimientoEditandoId = null;
     datosOriginales = null;
+    Borrador.quitarAviso('bloqueCargo');
     aplicarRestriccionesPortal([]);
     actualizarBotones(false); // null = modo crear, con valor = modo editar
     guardando = false; // 🔓 reinicia el candado cada vez que se abre el modal
@@ -259,36 +560,54 @@
       document.getElementById('inputConceptoAbono').value = '';
       document.getElementById('inputMontoAbono').value = '';
     } else {
-      const borrador = Borrador.leer(CLAVE_BORRADOR_CARGO); // 👈 leer PRIMERO
+      const borrador = Borrador.info(CLAVE_BORRADOR_CARGO); // 👈 leer PRIMERO
+      const filasBorrador = borrador && Array.isArray(borrador.datos) ? borrador.datos : [];
 
-      document.getElementById('filasConceptos').innerHTML = '';
-      contadorFilas = 0;
-
-      if (Array.isArray(borrador) && borrador.length > 0) {
-        borrador.forEach((item) => {
-          agregarFilaConcepto();
-          const fila = document.getElementById(`fila-concepto-${contadorFilas}`);
-          fila.querySelector('.concepto-input').value = item.concepto;
-          fila.querySelector('.cantidad-input').value = item.cantidad;
-          fila.querySelector('.precio-input').value = item.precio;
-        });
-        recalcularTotal();
-        Swal.fire({
-          toast: true,
-          position: 'top-end',
-          icon: 'info',
-          title: 'Se recuperó tu borrador (aún no está guardado)',
-          showConfirmButton: false,
-          timer: 4000,
-          timerProgressBar: true,
-        });
+      if (filasConContenido(filasBorrador)) {
+        cargarFilas(filasBorrador);
+        mostrarAvisoBorrador(filasBorrador, borrador.fecha, 'Tienes un envío sin guardar');
+        actualizarBotones(true);
       } else {
-        agregarFilaConcepto();
-        agregarFilaConcepto();
+        Borrador.borrar(CLAVE_BORRADOR_CARGO); // estaba vacío: no hay nada que recuperar
+        cargarFilas([]);
       }
     }
 
     modal.show();
+  }
+
+  // Pone las filas en la tabla del modal (si no hay, deja dos renglones vacíos)
+  function cargarFilas(filas) {
+    document.getElementById('filasConceptos').innerHTML = '';
+    contadorFilas = 0;
+    if (filas.length === 0) {
+      agregarFilaConcepto();
+      agregarFilaConcepto();
+    }
+    filas.forEach((item) => {
+      agregarFilaConcepto();
+      const fila = document.getElementById(`fila-concepto-${contadorFilas}`);
+      fila.querySelector('.concepto-input').value = item.concepto;
+      fila.querySelector('.cantidad-input').value = item.cantidad;
+      fila.querySelector('.precio-input').value = item.precio;
+    });
+    recalcularTotal();
+  }
+
+  // ¿Escribieron algo? (dos renglones vacíos no cuentan como borrador)
+  function filasConContenido(filas) {
+    return (filas || []).some((f) => String(f.concepto || '').trim() !== '' || (Number(f.precio) || 0) > 0);
+  }
+
+  function mostrarAvisoBorrador(filas, fecha, titulo) {
+    const llenas = filas.filter((f) => String(f.concepto || '').trim() !== '' || (Number(f.precio) || 0) > 0);
+    const total = llenas.reduce((t, f) => t + (Number(f.cantidad) || 0) * (Number(f.precio) || 0), 0);
+    Borrador.mostrarAviso('bloqueCargo', {
+      titulo: titulo,
+      detalle: `${llenas.length} concepto${llenas.length === 1 ? '' : 's'} por ${formatoMoneda(total)}`,
+      fecha: fecha,
+      onDescartar: ejecutarDescarte,
+    });
   }
 
   function agregarFilaConcepto() {
@@ -301,8 +620,19 @@
     fila.innerHTML = `
       <td><input type="text" class="form-control form-control-sm concepto-input" placeholder="Ej. Balatas delanteras" oninput="guardarBorradorCargo()"></td>
       <td><input type="number" step="1" min="1" value="1" class="form-control form-control-sm cantidad-input" oninput="recalcularTotal()"></td>
-      <td><input type="number" step="0.01" min="0" value="0" class="form-control form-control-sm precio-input" oninput="recalcularTotal()"></td>
-      <td class="text-end subtotal-celda">$0.00</td>
+      <td>
+        <div class="input-group input-group-sm">
+          <div class="input-group-prepend"><span class="input-group-text">$</span></div>
+          <input type="number" step="0.01" min="0" value="0" class="form-control precio-sin-iva-input" oninput="precioSinIvaCambio(this)" aria-label="Precio sin IVA">
+        </div>
+      </td>
+      <td>
+        <div class="input-group input-group-sm">
+          <div class="input-group-prepend"><span class="input-group-text">$</span></div>
+          <input type="number" step="0.01" min="0" value="0" class="form-control precio-input" oninput="recalcularTotal()" aria-label="Precio con IVA">
+        </div>
+      </td>
+      <td class="text-right text-nowrap subtotal-celda">$0.00</td>
       <td class="text-center">
         <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="eliminarFilaConcepto(${id})" title="Quitar">
           <i class="fas fa-trash"></i>
@@ -319,16 +649,37 @@
     recalcularTotal();
   }
 
+  // ===== IVA: el precio que se guarda y se cobra es el precio CON IVA =====
+  const TASA_IVA = 0.16;
+
+  // Escribieron el precio sin IVA: se calcula el precio con IVA
+  function precioSinIvaCambio(input) {
+    const fila = input.closest('tr');
+    const sinIva = parseFloat(input.value);
+    fila.querySelector('.precio-input').value = isNaN(sinIva) ? '' : (sinIva * (1 + TASA_IVA)).toFixed(2);
+    recalcularTotal();
+  }
+
   function recalcularTotal() {
     let total = 0;
     document.querySelectorAll('#filasConceptos tr').forEach((fila) => {
       const cantidad = parseFloat(fila.querySelector('.cantidad-input').value) || 0;
-      const precio = parseFloat(fila.querySelector('.precio-input').value) || 0;
+      const precioInput = fila.querySelector('.precio-input');
+      const precio = parseFloat(precioInput.value) || 0;
+      // Escribieron (o se cargó) el precio con IVA: se calcula el precio sin IVA,
+      // salvo en el campo que la persona está escribiendo en este momento
+      const sinIvaInput = fila.querySelector('.precio-sin-iva-input');
+      if (sinIvaInput && document.activeElement !== sinIvaInput) {
+        sinIvaInput.value = precioInput.value === '' ? '' : (precio / (1 + TASA_IVA)).toFixed(2);
+      }
       const subtotal = cantidad * precio;
-      fila.querySelector('.subtotal-celda').textContent = `$${subtotal.toFixed(2)}`;
+      fila.querySelector('.subtotal-celda').textContent = formatoMoneda(subtotal);
       total += subtotal;
     });
-    document.getElementById('totalCargo').textContent = `$${total.toFixed(2)}`;
+    const sinIva = total / (1 + TASA_IVA);
+    document.getElementById('totalSinIva').textContent = formatoMoneda(sinIva);
+    document.getElementById('totalIva').textContent = formatoMoneda(total - sinIva);
+    document.getElementById('totalCargo').textContent = formatoMoneda(total);
     guardarBorradorCargo(); // 👈
     return total;
   }
@@ -378,15 +729,27 @@
       } else {
         Borrador.borrar(claveBorradorActual()); // quedó igual que el original: no hace falta borrador
       }
+      if (!hayCambios) Borrador.quitarAviso('bloqueCargo');
       actualizarBotones(hayCambios);
       return;
     }
 
-    Borrador.guardar(claveBorradorActual(), filas);
+    const hayContenido = filasConContenido(filas);
+    if (hayContenido) {
+      Borrador.guardar(claveBorradorActual(), filas);
+    } else {
+      Borrador.borrar(claveBorradorActual());
+      Borrador.quitarAviso('bloqueCargo');
+    }
+    actualizarBotones(hayContenido);
   }
 
   function actualizarBotones(hayCambios) {
-    document.getElementById('btnDescartar').style.display = hayCambios ? '' : 'none';
+    const btn = document.getElementById('btnDescartar');
+    btn.style.display = hayCambios && tipoActual !== 'ABONO' ? '' : 'none';
+    btn.innerHTML = movimientoEditandoId
+      ? '<i class="fas fa-undo mr-1"></i> Descartar cambios'
+      : '<i class="fas fa-trash-alt mr-1"></i> Descartar borrador';
     document.getElementById('btnGuardar').innerText = movimientoEditandoId ? 'Guardar cambios' : 'Guardar';
   }
 
@@ -401,6 +764,31 @@
 
       if (!monto || monto <= 0) {
         Swal.fire('Monto inválido', 'Ingresa un monto mayor a cero.', 'warning');
+        return;
+      }
+
+      // Abono mayor que la deuda: se permite (saldo a favor), pero hay que confirmarlo
+      if (monto > SALDO_ACTUAL + 0.005) {
+        const aFavor = monto - Math.max(SALDO_ACTUAL, 0);
+        guardando = true; // evita que Enter dispare otro guardado mientras está abierta la pregunta
+        Swal.fire({
+          title: 'El pago es mayor que la deuda',
+          html: `El cliente debe <b>${formatoMoneda(Math.max(SALDO_ACTUAL, 0))}</b> y vas a registrar <b>${formatoMoneda(monto)}</b>.<br>` +
+                `Le quedaría un saldo a favor de <b>${formatoMoneda(aFavor)}</b>.`,
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonText: 'Registrar de todas formas',
+          cancelButtonText: 'Corregir monto',
+          confirmButtonColor: '#1E40AF',
+          cancelButtonColor: '#64748B',
+        }).then((r) => {
+          if (r.isConfirmed) {
+            enviarMovimiento({ tipo: 'ABONO', monto: monto, concepto: concepto });
+          } else {
+            guardando = false;
+            document.getElementById('inputMontoAbono').focus();
+          }
+        });
         return;
       }
 
@@ -483,6 +871,9 @@
       icon: "warning",
       showCancelButton: true,
       confirmButtonText: "Sí, cancelar",
+      cancelButtonText: "No",
+      confirmButtonColor: "#D32F2F",
+      cancelButtonColor: "#64748B",
     }).then((result) => {
       if (result.isConfirmed) {
         fetch(`/credito/movimiento/${movimientoId}/cancelar/`, {
@@ -492,12 +883,14 @@
           .then((response) => response.json())
           .then((data) => {
             if (data.estado == "ok") {
-              Swal.fire("Cancelado", "El movimiento fue cancelado correctamente", "success");
-              location.reload();
+              // Recarga hasta que el usuario cierre el mensaje (antes recargaba al instante y no se veía)
+              Swal.fire("Cancelado", "El movimiento fue cancelado correctamente", "success")
+                .then(() => location.reload());
             } else {
               Swal.fire("Error", data.mensaje, "error");
             }
-          });
+          })
+          .catch(() => Swal.fire("Error", "No se pudo conectar con el servidor.", "error"));
       }
     });
   }
@@ -526,9 +919,13 @@
         guardando = false;
 
         // 👇 leer el borrador ANTES de tocar la tabla
-        const borradorEdicion = Borrador.leer(claveBorradorActual());
-        const hayBorrador = Array.isArray(borradorEdicion) && borradorEdicion.length > 0;
+        const infoEdicion = Borrador.info(claveBorradorActual());
+        const borradorEdicion = infoEdicion ? infoEdicion.datos : null;
+        const hayBorrador = Array.isArray(borradorEdicion) && borradorEdicion.length > 0
+          && normalizar(borradorEdicion) !== datosOriginales;
+        if (!hayBorrador) Borrador.borrar(claveBorradorActual());
         const filasACargar = hayBorrador ? borradorEdicion : (data.productos || []);
+        Borrador.quitarAviso('bloqueCargo');
 
         document.getElementById('tituloModalMovimiento').innerText = 'Editar envío (cargo)';
         document.getElementById('bloqueAbono').style.display = 'none';
@@ -555,23 +952,29 @@
         modal.show();
 
         if (hayBorrador) {
-          Swal.fire({
-            toast: true,
-            position: 'top-end',
-            icon: 'info',
-            title: 'Se recuperaron tus cambios sin guardar',
-            showConfirmButton: false,
-            timer: 4000,
-            timerProgressBar: true,
-          });
+          mostrarAvisoBorrador(borradorEdicion, infoEdicion.fecha, 'Tienes cambios sin guardar en este cargo');
         }
       });
   }
 
+  // Botón "Descartar" del pie del modal: primero pregunta
   function descartarCambios() {
-    const id = movimientoEditandoId;
+    const mensaje = movimientoEditandoId
+      ? 'El cargo regresará a como estaba guardado.'
+      : 'Se borrarán los conceptos que escribiste.';
+    Borrador.confirmarDescarte(mensaje).then((ok) => { if (ok) ejecutarDescarte(); });
+  }
+
+  // Tira el borrador (ya confirmado)
+  function ejecutarDescarte() {
     Borrador.borrar(claveBorradorActual());
-    editarMovimiento(id); // vuelve a traer el cargo original del servidor
+    Borrador.quitarAviso('bloqueCargo');
+    if (movimientoEditandoId) {
+      editarMovimiento(movimientoEditandoId); // vuelve a traer el cargo original del servidor
+    } else {
+      cargarFilas([]);
+      actualizarBotones(false);
+    }
   }
   
 

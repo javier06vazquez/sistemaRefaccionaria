@@ -9,15 +9,15 @@
         <div class="card-header d-flex justify-content-between align-items-center">
             <h4 class="mb-0">
                 <i class="fas fa-box"></i>
-                Nuevo Producto
+                {% if form.instance.pk %}Editar Producto{% else %}Nuevo Producto{% endif %}
             </h4>
-            <a href="{% url 'inventario:productoLista' %}" class="btn btn-secondary btn-sm">
+            <a href="{% if form.instance.pk %}{% url 'inventario:productoDetalle' form.instance.pk %}{% else %}{% url 'inventario:productoLista' %}{% endif %}" class="btn btn-secondary btn-sm">
                 <i class="fas fa-arrow-left"></i>
                 Volver
             </a>
         </div>
         <div class="card-body">
-            <form method="POST" class="form-compacto">
+            <form method="POST" class="form-compacto" enctype="multipart/form-data">
                 {% csrf_token %}
 
                 <!-- ========================= -->
@@ -151,6 +151,47 @@
                             {{ form.unidad_medida }}
                         </div>
                     </div>
+                    <div class="row mt-3">
+                        <div class="col-md-4 mb-0">
+                            <label for="{{ form.peso.id_for_label }}">Peso (kg)</label>
+                            {{ form.peso }}
+                        </div>
+                        <div class="col-md-4 mb-0">
+                            <label for="{{ form.dimensiones.id_for_label }}">Dimensiones (L x A x H)</label>
+                            {{ form.dimensiones }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ========================= -->
+                <!-- IMÁGENES -->
+                <!-- ========================= -->
+                <div class="seccion">
+                    <h5 class="seccion-titulo">Imágenes</h5>
+
+                    {% if imagenes %}
+                    <p class="small text-muted mb-2">Elige cuál es la <strong>principal</strong> (la que se ve primero) o marca las que quieras quitar.</p>
+                    <div class="galeria-editar mb-3">
+                        {% for img in imagenes %}
+                        <div class="foto-editar">
+                            <img src="{{ img.imagen.url }}" alt="Imagen {{ forloop.counter }} de {{ form.instance.nombre }}">
+                            <label class="opcion-foto">
+                                <input type="radio" name="imagen_principal" value="{{ img.id }}" {% if img.es_principal %}checked{% endif %}>
+                                Principal
+                            </label>
+                            <label class="opcion-foto text-danger">
+                                <input type="checkbox" name="eliminar_imagen" value="{{ img.id }}" class="chk-eliminar-foto">
+                                Quitar
+                            </label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <label for="inputImagenes">{% if imagenes %}Agregar más imágenes{% else %}Subir imágenes{% endif %}</label>
+                    <input type="file" id="inputImagenes" name="imagenes" class="form-control" accept="image/jpeg,image/png,image/webp" multiple>
+                    <small class="text-muted">JPG, PNG o WEBP · máximo 5 MB cada una. Puedes elegir varias a la vez.</small>
+                    <div id="vistaPreviaImagenes" class="galeria-editar mt-2"></div>
                 </div>
 
                 <!-- ========================= -->
@@ -228,11 +269,11 @@
 
                 <!-- BOTONES -->
                 <div class="text-end botones">
-                    <button type="reset" class="btn btn-warning">
+                    <button type="reset" class="btn btn-outline-primary">
                         <i class="fas fa-eraser"></i>
                         Limpiar
                     </button>
-                    <button type="submit" class="btn btn-success">
+                    <button type="submit" class="btn btn-primary">
                         <i class="fas fa-save"></i>
                         Guardar Producto
                     </button>
@@ -254,7 +295,7 @@
     .seccion-titulo {
         font-size: .9rem;
         font-weight: 600;
-        color: #c0392b;
+        color: #1E40AF;
         margin-bottom: 1rem;
         padding-bottom: .5rem;
         border-bottom: 1px solid #eef0f2;
@@ -278,8 +319,8 @@
 
     .form-compacto .form-control:focus,
     .form-compacto .form-select:focus {
-        border-color: #c0392b;
-        box-shadow: 0 0 0 .12rem rgba(192, 57, 43, .12);
+        border-color: #1E40AF;
+        box-shadow: 0 0 0 .12rem rgba(30, 64, 175, .15);
     }
 
     .form-compacto textarea.form-control {
@@ -304,20 +345,20 @@
 
     /* Precio de venta: es el dato final, se destaca del resto */
     .label-precio-venta {
-        color: #1e7e34 !important;
+        color: #1E3A8A !important;
         font-weight: 600 !important;
     }
 
     .label-precio-venta small {
         font-weight: 400;
-        color: #7a9d85;
+        color: #64748B;
         font-size: .72rem;
         margin-left: .35rem;
     }
 
     .form-compacto .grupo-precio-venta .input-group-text {
-        background-color: #28a745;
-        border-color: #28a745;
+        background-color: #1E40AF;
+        border-color: #1E40AF;
         color: #fff;
         font-weight: 700;
         font-size: 1.05rem;
@@ -325,9 +366,9 @@
     }
 
     .form-compacto .campo-precio-venta {
-        background-color: #f4fbf6;
-        border-color: #28a745;
-        color: #1e7e34;
+        background-color: #EEF2FF;
+        border-color: #1E40AF;
+        color: #1E3A8A;
         font-weight: 700;
         font-size: 1.15rem;
         min-height: calc(1.5em + .9rem + 2px);
@@ -335,8 +376,8 @@
 
     .form-compacto .campo-precio-venta:focus {
         background-color: #fff;
-        border-color: #28a745;
-        box-shadow: 0 0 0 .15rem rgba(40, 167, 69, .18);
+        border-color: #1E40AF;
+        box-shadow: 0 0 0 .15rem rgba(30, 64, 175, .18);
     }
 
     /* Oculta las flechitas de los inputs numéricos */
@@ -353,6 +394,27 @@
     .botones {
         padding-top: .5rem;
     }
+
+    /* Imágenes del producto */
+    .galeria-editar { display: flex; flex-wrap: wrap; gap: .75rem; }
+    .foto-editar {
+        width: 130px;
+        border: 1px solid #E2E8F0;
+        border-radius: .5rem;
+        padding: .4rem;
+        background: #fff;
+        font-size: .75rem;
+    }
+    .foto-editar img {
+        width: 100%;
+        height: 100px;
+        object-fit: contain;
+        background: #F8FAFC;
+        border-radius: .35rem;
+        margin-bottom: .3rem;
+    }
+    .foto-editar.marcada-quitar { opacity: .45; border-color: #F5C2C2; }
+    .opcion-foto { display: flex; align-items: center; gap: .3rem; margin: 0; cursor: pointer; font-weight: 500 !important; }
 
     .botones .btn i {
         margin-right: .3rem;
@@ -381,6 +443,30 @@
     }
 
 }
+
+// Vista previa de las imágenes elegidas antes de guardar
+document.getElementById("inputImagenes").addEventListener("change", function () {
+    const contenedor = document.getElementById("vistaPreviaImagenes");
+    contenedor.innerHTML = "";
+    Array.from(this.files).forEach(archivo => {
+        if (!archivo.type.startsWith("image/")) return;
+        const caja = document.createElement("div");
+        caja.className = "foto-editar";
+        const img = document.createElement("img");
+        img.src = URL.createObjectURL(archivo);
+        img.alt = archivo.name;
+        const nombre = document.createElement("div");
+        nombre.className = "text-truncate text-muted";
+        nombre.textContent = archivo.name;
+        caja.append(img, nombre);
+        contenedor.appendChild(caja);
+    });
+});
+
+// Atenúa las imágenes marcadas para quitar
+document.querySelectorAll(".chk-eliminar-foto").forEach(chk => {
+    chk.addEventListener("change", () => chk.closest(".foto-editar").classList.toggle("marcada-quitar", chk.checked));
+});
 </script>
 <script src="{% static 'js/calculadora-precios.js' %}"></script>
 {% endblock %}

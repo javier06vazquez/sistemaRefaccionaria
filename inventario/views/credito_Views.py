@@ -10,7 +10,7 @@ from inventario.models.movimientoCredito_modelo import MovimientoCredito
 from inventario.models.producto_modelo import Producto
 from inventario.services.credito_service import CreditoService
 from xhtml2pdf import pisa
-from datetime import datetime
+from datetime import datetime, timedelta
 from django.db.models import ProtectedError
 from django.contrib import messages
 
@@ -34,17 +34,17 @@ def buscar_clientes_credito_ajax(request):
 class ClientesCreditoListView(View):
     """Lista de clientes con su saldo actual."""
     def get(self, request):
-        clientes = ClienteCredito.objects.filter(activo=True)
-        clientes_con_saldo = [
-            {'cliente': c, 'saldo': CreditoService.calcular_saldo(c)}
-            for c in clientes
-        ]
-        total_general = sum(item['saldo'] for item in clientes_con_saldo)
+        clientes_con_saldo = CreditoService.clientes_con_resumen()  # ya viene ordenado por mayor deuda
+        deudores = [item for item in clientes_con_saldo if item['saldo'] > 0]
 
         return render(request, 'credito/cliente_lista.html', {
             'titulo': 'Clientes de Crédito',
             'clientes_con_saldo': clientes_con_saldo,
-            'total_general': total_general,
+            # Solo suma lo que sí te deben; un cliente con saldo a favor no reduce la deuda de los demás
+            'total_general': sum(item['saldo'] for item in deudores),
+            'num_deudores': len(deudores),
+            'num_clientes': len(clientes_con_saldo),
+            'mayor_deudor': deudores[0] if deudores else None,
         })
 
     def post(self, request):
@@ -130,27 +130,61 @@ class DetalleClienteCreditoView(View):
     def get(self, request, cliente_id):
         cliente = get_object_or_404(ClienteCredito, id=cliente_id)
 
+        mes_str = request.GET.get('mes', '')
         fecha_inicio_str = request.GET.get('fecha_inicio')
         fecha_fin_str = request.GET.get('fecha_fin')
+        mostrar_cancelados = request.GET.get('cancelados') == '1'
 
-        fecha_inicio = datetime.strptime(fecha_inicio_str, '%Y-%m-%d').date() if fecha_inicio_str else None
-        fecha_fin = datetime.strptime(fecha_fin_str, '%Y-%m-%d').date() if fecha_fin_str else None
+        try:
+            if mes_str:
+                # Un mes completo (YYYY-MM) tiene prioridad sobre Desde/Hasta
+                fecha_inicio = datetime.strptime(mes_str, '%Y-%m').date()
+                fecha_fin = (fecha_inicio.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+                fecha_inicio_str, fecha_fin_str = fecha_inicio.isoformat(), fecha_fin.isoformat()
+            else:
+                fecha_inicio = datetime.strptime(fecha_inicio_str, '%Y-%m-%d').date() if fecha_inicio_str else None
+                fecha_fin = datetime.strptime(fecha_fin_str, '%Y-%m-%d').date() if fecha_fin_str else None
+        except ValueError:
+            # Fecha o mes mal escrito en la URL: se muestra todo el historial en vez de dar error 500
+            mes_str = ''
+            fecha_inicio = fecha_fin = None
+            fecha_inicio_str = fecha_fin_str = None
 
         resultado = CreditoService.historial_por_periodo(cliente, fecha_inicio, fecha_fin)
-        movimientos = resultado['movimientos']
-        movimientos.reverse()
-        movimientos = [m for m in movimientos if not m['cancelado']]
+        movimientos = list(reversed(resultado['movimientos']))  # más reciente primero
+        vigentes = [m for m in movimientos if not m['cancelado']]
+        num_cancelados = len(movimientos) - len(vigentes)
+        if not mostrar_cancelados:
+            movimientos = vigentes
 
-        saldo_actual = CreditoService.calcular_saldo(cliente)
+        # Resumen del periodo elegido (se calcula siempre al momento, nunca se guarda)
+        filtrando = bool(fecha_inicio or fecha_fin)
+        resumen_periodo = None
+        if filtrando:
+            resumen_periodo = {
+                'saldo_inicial': resultado['saldo_inicial'],
+                'cargos': sum((m['cargo'] or 0) for m in vigentes),
+                'abonos': sum((m['abono'] or 0) for m in vigentes),
+                'saldo_final': resultado['saldo_final'],
+            }
 
         return render(request, 'credito/cliente_detalle.html', {
             'titulo': 'Detalle de Cliente',
             'cliente': cliente,
             'movimientos': movimientos,
-            'saldo_actual': saldo_actual,
+            'saldo_actual': CreditoService.calcular_saldo(cliente),
+            'resumen': CreditoService.resumen_cliente(cliente),
             'saldo_inicial_periodo': resultado['saldo_inicial'],
             'fecha_inicio': fecha_inicio_str,
             'fecha_fin': fecha_fin_str,
+            'fecha_inicio_obj': fecha_inicio,
+            'fecha_fin_obj': fecha_fin,
+            'filtrando': filtrando,
+            'resumen_periodo': resumen_periodo,
+            'meses': CreditoService.meses_con_movimientos(cliente),
+            'mes_seleccionado': mes_str,
+            'mostrar_cancelados': mostrar_cancelados,
+            'num_cancelados': num_cancelados,
         })
         
      
@@ -159,6 +193,13 @@ def EliminarClienteAjax(request, pk):
     if request.method == "POST":
         #cliente manda a llamar a la funcion y busca el cliente con el id que se le pasa, si no lo encuentra manda un error 404
         cliente = get_object_or_404(ClienteCredito, pk=pk)
+        # Los movimientos se borran en CASCADA con el cliente (no lanza ProtectedError),
+        # así que hay que revisarlo aquí para no perder el historial de crédito.
+        if cliente.movimientos.exists():
+            return JsonResponse({
+                "estado": "error",
+                "mensaje": "No se puede eliminar porque el cliente ya tiene movimientos de crédito.",
+            })
         try:
             # Intenta eliminar el cliente de la base de datos.
             cliente.delete()

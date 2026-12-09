@@ -8,7 +8,7 @@
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
       <span><i class="fas fa-list text-primary"></i> Historial de Movimientos</span>
       <div class="d-flex gap-2">
-        <a href="{% url 'inventario:entrada_inventario' %}" class="btn btn-success btn-sm">
+        <a href="{% url 'inventario:entrada_inventario' %}" class="btn btn-primary btn-sm">
           <i class="fas fa-arrow-down"></i> Entrada
         </a>
         <a href="{% url 'inventario:salida_inventario' %}" class="btn btn-danger btn-sm">
@@ -39,14 +39,14 @@
         </div>
         <div class="col-6 col-md-3">
           <label class="form-label small text-muted mb-1">Tipo</label>
-          <select name="tipo" class="form-select form-select-sm">
+          <select name="tipo" class="form-control form-control-sm">
             <option value="" {% if not tipo %}selected{% endif %}>Todos</option>
             <option value="ENTRADA" {% if tipo == 'ENTRADA' %}selected{% endif %}>Solo entradas</option>
             <option value="SALIDA" {% if tipo == 'SALIDA' %}selected{% endif %}>Solo salidas</option>
           </select>
         </div>
         <div class="col-6 col-md-3 d-flex align-items-end gap-2">
-          <button type="submit" class="btn btn-primary btn-sm w-100">
+          <button type="submit" class="btn btn-outline-primary btn-sm w-100">
             <i class="fas fa-search"></i> Filtrar
           </button>
         </div>
@@ -60,36 +60,36 @@
 
       <!-- TABLA -->
       <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle">
-          <thead class="table-light text-center small text-uppercase text-muted">
+        <table class="table table-sm table-hover">
+          <thead>
             <tr>
               <th>Fecha</th>
-              <th>Tipo</th>
+              <th class="text-center">Tipo</th>
               <th>Producto</th>
               <th>Motivo</th>
-              <th>Cantidad</th>
+              <th class="text-center">Cantidad</th>
               <th>Usuario</th>
             </tr>
           </thead>
           <tbody>
             {% for m in movimientos %}
             <tr>
-              <td class="small">{{ m.fecha|date:"d/m/Y H:i" }}</td>
+              <td class="text-nowrap">{{ m.fecha|date:"d/m/Y H:i" }}</td>
               <td class="text-center">
                 {% if m.tipo == 'ENTRADA' %}
-                  <span class="badge bg-success text-white">Entrada</span>
+                  <span class="badge badge-primary">Entrada</span>
                 {% else %}
-                  <span class="badge bg-danger text-white">Salida</span>
+                  <span class="badge badge-warning">Salida</span>
                 {% endif %}
               </td>
               <td>
-                <span class="badge bg-light text-dark border">{{ m.producto.codigo }}</span>
-                {{ m.producto.nombre }}
-                <span class="badge bg-light text-dark border">{{ m.producto.marca }}</span>
+                <span class="badge badge-light">{{ m.producto.codigo }}</span>
+                <span class="font-weight-bold text-dark">{{ m.producto.nombre }}</span>
+                <span class="badge badge-light">{{ m.producto.marca }}</span>
               </td>
-              <td class="small">{{ m.get_motivo_display }}</td>
-              <td class="text-center fw-bold">{{ m.cantidad }}</td>
-              <td class="small text-muted">{{ m.usuario|default:"—" }}</td>
+              <td>{{ m.get_motivo_display }}</td>
+              <td class="text-center font-weight-bold">{{ m.cantidad }}</td>
+              <td class="text-muted">{{ m.usuario|default:"—" }}</td>
             </tr>
             {% empty %}
             <tr>

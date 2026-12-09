@@ -1,4 +1,4 @@
-{% extends 'base/body.html' %} {% block content %}
+{% extends 'base/body.html' %}{% load humanize %} {% block content %}
 
 <div class="pantalla">
   <div class="container py-4">
@@ -24,36 +24,37 @@
           </div>
           <div class="col-md-4 text-end">
             <strong>Total</strong>
-            <h3 class="text-success">${{ venta.total }}</h3>
+            <h3 class="text-primary">${{ venta.total|floatformat:2|intcomma }}</h3>
           </div>
         </div>
 
-        <table class="table table-bordered table-hover">
-          <thead class="table-dark">
+        <div class="table-responsive">
+        <table class="table table-sm table-hover">
+          <thead>
             <tr>
               <th>#</th>
               <th>Código</th>
               <th>Producto</th>
-              <th>Cantidad</th>
-              <th>Precio</th>
-
-              <th>Subtotal</th>
+              <th class="text-center">Cantidad</th>
+              <th class="text-right">Precio</th>
+              <th class="text-right">Subtotal</th>
             </tr>
           </thead>
 
           <tbody>
             {% for d in detalles %}
             <tr>
-              <td>{{ forloop.counter }}</td>
-              <td>{{ d.codigo_mostrar }}</td>
-              <td>{{ d.nombre_mostrar }}</td>
-              <td>{{ d.cantidad }}</td>
-              <td>${{ d.precio }}</td>
-              <td>${{ d.subtotal }}</td>
+              <td class="text-muted">{{ forloop.counter }}</td>
+              <td class="text-nowrap">{{ d.codigo_mostrar }}</td>
+              <td class="font-weight-bold text-dark">{{ d.nombre_mostrar }}</td>
+              <td class="text-center">{{ d.cantidad }}</td>
+              <td class="text-right text-nowrap">${{ d.precio|floatformat:2|intcomma }}</td>
+              <td class="text-right text-nowrap font-weight-bold text-dark">${{ d.subtotal|floatformat:2|intcomma }}</td>
             </tr>
             {% endfor %}
           </tbody>
         </table>
+        </div>
 
         <div class="d-flex justify-content-between">
           <a
@@ -65,7 +66,7 @@
 
           <a href="{% url 'inventario:imprimir_ticket' venta.id %}"
              target="_blank"
-             class="btn btn-success">
+             class="btn btn-primary">
             <i class="fas fa-print"></i>
             Imprimir Ticket
           </a>

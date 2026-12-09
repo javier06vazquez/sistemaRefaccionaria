@@ -1,0 +1,127 @@
+{% extends 'base/body.html' %}{% load humanize %}
+{% block headercontect %}
+    {% include 'base/header/overlapHeader.html' %}
+{% endblock %}
+{% block content %}
+<div class="container-fluid mt-n10">
+  <div class="card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center">
+      <span><i class="fas fa-chart-line text-primary mr-1"></i> Historial de precios
+        {% if producto %}<span class="text-muted font-weight-normal">· {{ producto.codigo }} {{ producto.nombre }}</span>{% endif %}
+      </span>
+      {% if producto %}
+      <a href="{% url 'inventario:productoDetalle' producto.id %}" class="btn btn-secondary btn-sm"><i class="fas fa-arrow-left mr-1"></i> Volver al producto</a>
+      {% endif %}
+    </div>
+
+    <div class="card-body">
+      <!-- Resumen -->
+      <div class="row mb-3">
+        <div class="col-6 col-md-3 mb-3">
+          <div class="credito-kpi">
+            <div class="credito-kpi-label">Cambios</div>
+            <div class="credito-kpi-valor">{{ cambios|length }}</div>
+            <div class="credito-kpi-sub">en {{ total_productos }} producto{{ total_productos|pluralize }}</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3 mb-3">
+          <div class="credito-kpi">
+            <div class="credito-kpi-label">Subieron</div>
+            <div class="credito-kpi-valor text-danger"><i class="fas fa-arrow-up" style="font-size:1rem;"></i> {{ total_subidas }}</div>
+            <div class="credito-kpi-sub">precio más alto que antes</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3 mb-3">
+          <div class="credito-kpi">
+            <div class="credito-kpi-label">Bajaron</div>
+            <div class="credito-kpi-valor text-primary"><i class="fas fa-arrow-down" style="font-size:1rem;"></i> {{ total_bajadas }}</div>
+            <div class="credito-kpi-sub">precio más bajo que antes</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filtros -->
+      <form method="GET" class="form-row align-items-end mb-3" id="formFiltros">
+        {% if producto %}<input type="hidden" name="producto_id" value="{{ producto.id }}">{% endif %}
+        <div class="col-6 col-md-2 mb-2">
+          <label class="small text-muted mb-1" for="fDesde">Desde</label>
+          <input type="date" id="fDesde" name="desde" value="{{ desde }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-6 col-md-2 mb-2">
+          <label class="small text-muted mb-1" for="fHasta">Hasta</label>
+          <input type="date" id="fHasta" name="hasta" value="{{ hasta }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-6 col-md-2 mb-2">
+          <label class="small text-muted mb-1" for="fPrecio">Precio</label>
+          <select id="fPrecio" name="precio" class="form-control form-control-sm">
+            <option value="">Todos</option>
+            <option value="venta" {% if precio == 'venta' %}selected{% endif %}>Precio venta</option>
+            <option value="compra" {% if precio == 'compra' %}selected{% endif %}>Costo</option>
+            <option value="mayoreo" {% if precio == 'mayoreo' %}selected{% endif %}>Precio mayoreo</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2 mb-2">
+          <label class="small text-muted mb-1" for="fDireccion">Cambio</label>
+          <select id="fDireccion" name="direccion" class="form-control form-control-sm">
+            <option value="">Subió o bajó</option>
+            <option value="sube" {% if direccion == 'sube' %}selected{% endif %}>Solo subió</option>
+            <option value="baja" {% if direccion == 'baja' %}selected{% endif %}>Solo bajó</option>
+          </select>
+        </div>
+        <div class="col-md-4 mb-2 d-flex" style="gap:.4rem;">
+          <button type="submit" class="btn btn-outline-primary btn-sm"><i class="fas fa-filter mr-1"></i> Filtrar</button>
+          {% if desde or hasta or precio or direccion %}
+          <a href="?{% if producto %}producto_id={{ producto.id }}{% endif %}" class="btn btn-link btn-sm">Quitar filtros</a>
+          {% endif %}
+        </div>
+      </form>
+
+      <div class="table-responsive">
+        <table class="table table-sm table-hover" id="tablaPrecios" style="width:100%">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Código</th>
+              <th>Producto</th>
+              <th>Precio</th>
+              <th class="text-right">Anterior</th>
+              <th class="text-right">Nuevo</th>
+              <th class="text-right">Cambio</th>
+              <th>Usuario</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in cambios %}
+            <tr>
+              <td class="text-nowrap" data-order="{{ c.fecha|date:'U' }}">{{ c.fecha|date:"d/m/Y H:i" }}</td>
+              <td class="text-nowrap">{{ c.producto.codigo|default:"—" }}</td>
+              <td>
+                {% if c.producto %}
+                <a href="{% url 'inventario:productoDetalle' c.producto.id %}" class="font-weight-bold text-dark">{{ c.producto.nombre }}</a>
+                {% else %}<span class="text-muted">Producto eliminado</span>{% endif %}
+              </td>
+              <td>{{ c.etiqueta }}</td>
+              <td class="text-right text-nowrap text-muted" data-order="{{ c.anterior|default:0|floatformat:'2u' }}">{% if c.anterior is not None %}${{ c.anterior|floatformat:2|intcomma }}{% else %}—{% endif %}</td>
+              <td class="text-right text-nowrap font-weight-bold text-dark" data-order="{{ c.nuevo|default:0|floatformat:'2u' }}">{% if c.nuevo is not None %}${{ c.nuevo|floatformat:2|intcomma }}{% else %}—{% endif %}</td>
+              <td class="text-right" data-order="{{ c.porcentaje|default:0|floatformat:'1u' }}">{% include 'producto/partials/cambio_precio.html' %}</td>
+              <td class="text-muted">{{ c.usuario|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+  $(function () {
+    $("#tablaPrecios").DataTable({
+      order: [[0, "desc"]],
+      language: { emptyTable: "No hay cambios de precio con estos filtros." },
+    });
+  });
+</script>
+{% endblock %}

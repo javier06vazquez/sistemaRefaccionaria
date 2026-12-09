@@ -55,34 +55,34 @@
 
         <!-- TABLA KARDEX -->
         <div class="table-responsive">
-          <table class="table table-sm table-bordered align-middle">
-            <thead class="table-light text-center small text-uppercase text-muted">
+          <table class="table table-sm table-hover">
+            <thead>
               <tr>
                 <th>Fecha</th>
-                <th>Tipo</th>
+                <th class="text-center">Tipo</th>
                 <th>Motivo</th>
-                <th>Entrada</th>
-                <th>Salida</th>
-                <th>Saldo</th>
+                <th class="text-center">Entrada</th>
+                <th class="text-center">Salida</th>
+                <th class="text-center">Saldo</th>
                 <th>Usuario</th>
               </tr>
             </thead>
             <tbody>
               {% for m in movimientos %}
               <tr>
-                <td class="small">{{ m.fecha|date:"d/m/Y H:i" }}</td>
+                <td class="text-nowrap">{{ m.fecha|date:"d/m/Y H:i" }}</td>
                 <td class="text-center">
                   {% if m.tipo == 'ENTRADA' %}
-                    <span class="badge bg-success">Entrada</span>
+                    <span class="badge badge-primary">Entrada</span>
                   {% else %}
-                    <span class="badge bg-danger">Salida</span>
+                    <span class="badge badge-warning">Salida</span>
                   {% endif %}
                 </td>
-                <td class="small">{{ m.motivo }}</td>
-                <td class="text-center text-success">{{ m.entrada|default:"—" }}</td>
+                <td>{{ m.motivo }}</td>
+                <td class="text-center text-primary">{{ m.entrada|default:"—" }}</td>
                 <td class="text-center text-danger">{{ m.salida|default:"—" }}</td>
-                <td class="text-center fw-bold">{{ m.saldo }}</td>
-                <td class="small text-muted">{{ m.usuario|default:"—" }}</td>
+                <td class="text-center font-weight-bold text-dark">{{ m.saldo }}</td>
+                <td class="text-muted">{{ m.usuario|default:"—" }}</td>
               </tr>
               {% empty %}
               <tr>

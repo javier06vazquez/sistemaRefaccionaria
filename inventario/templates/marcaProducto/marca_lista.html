@@ -6,36 +6,31 @@
 <div class="container-fluid mt-n10">
   <div class="card card-header-actions">
     <div class="card-header">Lista de Marcas
-         <a class="btn btn-primary btn-sn" href=" {% url 'inventario:marcaProductoCrear' %}">Nueva Marca</a>
-         </a>
+         <a class="btn btn-primary btn-sm" href=" {% url 'inventario:marcaProductoCrear' %}">Nueva Marca</a>
     </div>
     <div class="card-body">
-      <table class="table table-bordered table-hover" id="dataTable">
+      <div class="table-responsive">
+      <table class="table table-sm table-hover" id="dataTable">
         <thead>
           <tr>
-            <th>NOMBRE</th>
-            <th>ACCIONES</th>
+            <th>Nombre</th>
+            <th class="text-center no-orden">Acciones</th>
           </tr>
         </thead>
-        <tfoot>
-          <tr>
-            <th>NOMBRE</th>
-            <th>ACCIONES</th>
-          </tr>
-        </tfoot>
         <tbody>
           {% for marca in marcaProductos %}
-          <tr id="fila-{{ marca.id }}" >
-            <td>{{ marca.nombre }}</td>
-            <td>
-              <a class="btn btn-success btn-sm" href="{% url 'inventario:marcaProductoDetalle' marca.id %}">Detalle</a>
-              <a class="btn btn-primary btn-sm" href="{% url 'inventario:marcaProductoEditar' marca.id %}">Editar</a>
-                <button onclick="alertaEliminar('{{marca.id}}')" class="btn btn-danger btn-sm">Eliminar</button>
+          <tr id="fila-{{ marca.id }}">
+            <td class="celda-principal">{{ marca.nombre }}</td>
+            <td class="celda-acciones">
+              <a class="btn btn-outline-primary btn-sm" href="{% url 'inventario:marcaProductoDetalle' marca.id %}" title="Ver detalle" aria-label="Ver detalle"><i class="fas fa-eye"></i></a>
+              <a class="btn btn-outline-primary btn-sm" href="{% url 'inventario:marcaProductoEditar' marca.id %}" title="Editar" aria-label="Editar"><i class="fas fa-edit"></i></a>
+              <button type="button" onclick="alertaEliminar('{{ marca.id }}','{{ marca.nombre|escapejs }}')" class="btn btn-outline-danger btn-sm" title="Eliminar" aria-label="Eliminar"><i class="fas fa-trash"></i></button>
             </td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
+      </div>
     </div>
   </div>
 </div>
@@ -54,11 +49,11 @@
 <script>
   function alertaEliminar(id, nombre) {
     Swal.fire({
-      title: `¿Estás seguro de eliminar la categoría "${nombre}"?`,
+      title: `¿Estás seguro de eliminar la marca "${nombre}"?`,
       icon: "warning",
       showCancelButton: true,
-      confirmButtonColor: "#3085d6",
-      cancelButtonColor: "#d33",
+      confirmButtonColor: "#D32F2F",
+      cancelButtonColor: "#64748B",
       confirmButtonText: "Sí, borrar",
     }).then((result) => {
       if (result.isConfirmed) {
@@ -73,7 +68,7 @@
             if (data.estado == "ok") {
               Swal.fire({
                 title: "Eliminado",
-                text: "El producto fue eliminado correctamente",
+                text: "La marca fue eliminada correctamente",
                 icon: "success",
               });
 

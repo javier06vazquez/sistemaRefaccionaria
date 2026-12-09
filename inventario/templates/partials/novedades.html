@@ -1,21 +1,44 @@
-{% if novedad %}
-<div class="modal fade" id="modalNovedades" tabindex="-1">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
+{% if user.is_authenticated %}
+<div class="modal fade" id="modalNovedades" tabindex="-1" role="dialog" aria-labelledby="tituloNovedades" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-novedades" role="document">
+    <div class="modal-content border-0 shadow-lg">
 
-      <div class="modal-header bg-primary text-white">
-        <h5 class="modal-title text-white"><i class="fas fa-gift"></i> ¡Novedades!</h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      <div class="modal-header novedades-header text-white">
+        <div>
+          <h5 class="modal-title text-white mb-0" id="tituloNovedades">
+            <i class="fas fa-gift mr-2"></i>Novedades del sistema
+          </h5>
+          <small class="text-white-50">
+            {% if novedades_sin_ver %}
+              Tienes {{ novedades_sin_ver }} novedad{{ novedades_sin_ver|pluralize:"es" }} sin ver
+            {% else %}
+              Estás al día
+            {% endif %}
+          </small>
+        </div>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Cerrar">
+          <span aria-hidden="true">&times;</span>
+        </button>
       </div>
 
-      <div class="modal-body">
-        <h6 class="fw-bold mb-0">
-          <i class="fas fa-star text-primary"></i> {{ novedad.titulo }}
-        </h6>
-        <small class="text-muted">{{ novedad.fecha|date:"d/m/Y" }}</small>
-        <div class="mt-3">
-          {{ novedad_texto|linebreaks }}
-        </div>
+      <div class="modal-body p-0">
+        {% for n in novedades %}
+          <div class="novedad-item{% if not n.ya_vista %} novedad-nueva{% endif %}">
+            <div class="d-flex justify-content-between align-items-start">
+              <h6 class="novedad-titulo mb-1">
+                {% if not n.ya_vista %}<span class="badge badge-danger mr-1">Nuevo</span>{% endif %}
+                {{ n.titulo }}
+              </h6>
+              <small class="text-muted text-nowrap ml-2">{{ n.fecha|date:"d/m/Y" }}</small>
+            </div>
+            <div class="novedad-texto">{{ n.texto|linebreaks }}</div>
+          </div>
+        {% empty %}
+          <div class="text-center text-muted py-5 px-3">
+            <i class="fas fa-inbox fa-2x mb-3 d-block"></i>
+            Por ahora no hay novedades para ti.
+          </div>
+        {% endfor %}
       </div>
 
       <div class="modal-footer">
@@ -25,16 +48,34 @@
   </div>
 </div>
 
-{% if novedad_es_nueva %}
+{% if novedades_sin_ver %}
 <script>
+  // Al iniciar sesión (o la primera vez que entra después de publicar algo nuevo)
+  // se abre solo. Al cerrarlo se marcan como vistas y ya no vuelve a salir.
   document.addEventListener('DOMContentLoaded', function () {
-    const el = document.getElementById('modalNovedades');
-    new bootstrap.Modal(el).show();
+    var $modal = window.jQuery && jQuery('#modalNovedades');
+    if (!$modal || !$modal.modal) return;
 
-    fetch("{% url 'inventario:marcar_novedad_vista' novedad.id %}", {
-      method: 'POST',
-      headers: { 'X-CSRFToken': '{{ csrf_token }}' },
-    }).catch(() => {});
+    var yaMarcadas = false;
+    function marcarVistas() {
+      if (yaMarcadas) return;
+      yaMarcadas = true;
+      var datos = new FormData();
+      datos.append('ids', '{{ novedades_ids_sin_ver }}');
+      fetch("{% url 'inventario:marcar_novedades_vistas' %}", {
+        method: 'POST',
+        headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+        body: datos,
+      }).then(function () {
+        var badge = document.getElementById('badgeNovedades');
+        if (badge) badge.remove();
+        var boton = document.querySelector('.btn-novedades');
+        if (boton) boton.classList.remove('hay-nuevas');
+      }).catch(function () {});
+    }
+
+    $modal.on('hidden.bs.modal', marcarVistas);
+    $modal.modal('show');
   });
 </script>
 {% endif %}
