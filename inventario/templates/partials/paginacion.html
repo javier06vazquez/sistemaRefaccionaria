@@ -1,0 +1,44 @@
+{% comment %}
+  Paginación reutilizable.
+  Uso: {% include 'partials/paginacion.html' with pagina=pagina params=params_pagina nombre="movimientos" %}
+  - pagina: objeto Page de Django
+  - params: el resto de filtros del GET (sin 'pagina'), ya en formato url
+{% endcomment %}
+{% if pagina and pagina.paginator.count %}
+<div class="paginacion-mv d-flex flex-wrap justify-content-between align-items-center mt-3">
+  <div class="small text-muted mb-2">
+    Mostrando <strong>{{ pagina.start_index }}–{{ pagina.end_index }}</strong> de
+    <strong>{{ pagina.paginator.count }}</strong> {{ nombre|default:"registros" }}
+  </div>
+
+  {% if pagina.has_other_pages %}
+  <nav aria-label="Páginas de {{ nombre|default:'registros' }}" class="mb-2">
+    <ul class="pagination pagination-sm mb-0">
+      {% if pagina.has_previous %}
+        <li class="page-item"><a class="page-link" href="?{% if params %}{{ params }}&amp;{% endif %}pagina=1" title="Primera página" aria-label="Primera página">&laquo;</a></li>
+        <li class="page-item"><a class="page-link" href="?{% if params %}{{ params }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}">Anterior</a></li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
+        <li class="page-item disabled"><span class="page-link">Anterior</span></li>
+      {% endif %}
+
+      {% for n in pagina.paginator.page_range %}
+        {% if n == pagina.number %}
+          <li class="page-item active" aria-current="page"><span class="page-link">{{ n }}</span></li>
+        {% elif n > pagina.number|add:"-3" and n < pagina.number|add:"3" %}
+          <li class="page-item d-none d-sm-block"><a class="page-link" href="?{% if params %}{{ params }}&amp;{% endif %}pagina={{ n }}">{{ n }}</a></li>
+        {% endif %}
+      {% endfor %}
+
+      {% if pagina.has_next %}
+        <li class="page-item"><a class="page-link" href="?{% if params %}{{ params }}&amp;{% endif %}pagina={{ pagina.next_page_number }}">Siguiente</a></li>
+        <li class="page-item"><a class="page-link" href="?{% if params %}{{ params }}&amp;{% endif %}pagina={{ pagina.paginator.num_pages }}" title="Última página" aria-label="Última página">&raquo;</a></li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">Siguiente</span></li>
+        <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+</div>
+{% endif %}

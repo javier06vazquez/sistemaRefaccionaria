@@ -9,6 +9,7 @@ from inventario.services.credito_service import CreditoService
 from inventario.views.credito_Views import (
     generar_pdf_corte_saldo,
     generar_pdf_detalle_credito,
+    paginar_movimientos,
 )
 logger = logging.getLogger(__name__)
 
@@ -37,11 +38,14 @@ def mi_credito(request):
 
     resultado = CreditoService.historial_por_periodo(cliente)
     movimientos = [m for m in reversed(resultado["movimientos"]) if not m["cancelado"]]
+    pagina, params_pagina = paginar_movimientos(request, movimientos)
 
     return render(request, "credito/cliente_detalle.html", {
         "titulo": "Mi crédito",
         "cliente": cliente,
-        "movimientos": movimientos,
+        "movimientos": pagina.object_list,
+        "pagina": pagina,
+        "params_pagina": params_pagina,
         "saldo_actual": CreditoService.calcular_saldo(cliente),
         "resumen": CreditoService.resumen_cliente(cliente),
         "es_portal": True,   # ← oculta lo que solo ve el administrador

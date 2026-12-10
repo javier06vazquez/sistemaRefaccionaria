@@ -126,6 +126,20 @@ def cancelar_movimiento_credito(request, movimiento_id):
         return JsonResponse({'estado': 'error', 'mensaje': str(e)})
 
 
+MOVIMIENTOS_POR_PAGINA = 25
+
+
+def paginar_movimientos(request, movimientos):
+    """Parte la lista de movimientos en páginas para no pintar todo el historial de golpe.
+    Devuelve (página, parámetros GET sin 'pagina' para armar los enlaces)."""
+    from django.core.paginator import Paginator
+
+    pagina = Paginator(movimientos, MOVIMIENTOS_POR_PAGINA).get_page(request.GET.get('pagina'))
+    params = request.GET.copy()
+    params.pop('pagina', None)
+    return pagina, params.urlencode()
+
+
 class DetalleClienteCreditoView(View):
     def get(self, request, cliente_id):
         cliente = get_object_or_404(ClienteCredito, id=cliente_id)
@@ -168,10 +182,14 @@ class DetalleClienteCreditoView(View):
                 'saldo_final': resultado['saldo_final'],
             }
 
+        pagina, params_pagina = paginar_movimientos(request, movimientos)
+
         return render(request, 'credito/cliente_detalle.html', {
             'titulo': 'Detalle de Cliente',
             'cliente': cliente,
-            'movimientos': movimientos,
+            'movimientos': pagina.object_list,
+            'pagina': pagina,
+            'params_pagina': params_pagina,
             'saldo_actual': CreditoService.calcular_saldo(cliente),
             'resumen': CreditoService.resumen_cliente(cliente),
             'saldo_inicial_periodo': resultado['saldo_inicial'],

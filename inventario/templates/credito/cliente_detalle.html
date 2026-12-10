@@ -289,7 +289,7 @@
               </td>
             </tr>
             {% endfor %}
-            {% if fecha_inicio %}
+            {% if fecha_inicio and not pagina.has_next %}
             <tr class="table-light">
               <td colspan="4" class="small text-muted">Saldo anterior al {{ fecha_inicio_obj|date:"d/m/Y" }}</td>
               <td class="text-right font-weight-bold">${{ saldo_inicial_periodo|floatformat:2|intcomma }}</td>
@@ -299,6 +299,8 @@
           </tbody>
         </table>
       </div>
+
+      {% include 'partials/paginacion.html' with pagina=pagina params=params_pagina nombre="movimientos" %}
 
     </div>
   </div>
@@ -853,7 +855,12 @@
         if (data.estado === 'ok') {
           if (payload.tipo === 'CARGO') Borrador.borrar(CLAVE_BORRADOR_CARGO); // 👈
           modal.hide();
-          Swal.fire('Listo', 'Movimiento registrado.', 'success').then(() => location.reload());
+          // el movimiento nuevo sale hasta arriba: regresa a la página 1 (conservando los filtros)
+          Swal.fire('Listo', 'Movimiento registrado.', 'success').then(() => {
+            const url = new URL(location.href);
+            url.searchParams.delete('pagina');
+            location.href = url.toString();
+          });
         } else {
           Swal.fire('Error', data.mensaje, 'error');
         }
