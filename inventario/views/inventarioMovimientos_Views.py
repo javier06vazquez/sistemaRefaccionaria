@@ -55,7 +55,7 @@ class SalidaInventarioView(View):
 
 def _filtrar_movimientos(request):
     """Aplica los filtros de fecha y tipo que vengan en el GET. Reutilizable para pantalla y PDF."""
-    movimientos = MovimientoInventario.objects.select_related('producto', 'usuario').order_by('-fecha')
+    movimientos = MovimientoInventario.objects.select_related('producto__marca', 'usuario').order_by('-fecha')
 
     fecha_inicio = request.GET.get('fecha_inicio')
     fecha_fin = request.GET.get('fecha_fin')

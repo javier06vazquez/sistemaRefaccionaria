@@ -25,7 +25,8 @@ from inventario.services.precio_service import PrecioService
 
 class ProductoListaView(View):
     def get(self, request):
-        productos = Producto.objects.all()
+        # marca y categoria en la misma consulta (antes era 1 consulta extra por cada producto)
+        productos = Producto.objects.select_related("marca", "categoria")
         data = {
             "titulo": "Sistema de Inventario",
             "mensaje": "Bienvenido al sistema de inventario de refacciones.",
