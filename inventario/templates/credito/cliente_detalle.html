@@ -375,7 +375,8 @@
 </style>
 
 <!-- MODAL REGISTRAR MOVIMIENTO -->
-<div class="modal fade" id="modalMovimiento" tabindex="-1">
+<!-- sin "fade": se abre al instante (la animación sumaba casi medio segundo a cada clic) -->
+<div class="modal" id="modalMovimiento" tabindex="-1">
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
       <div class="modal-header">
@@ -915,9 +916,22 @@
     if (document.activeElement) document.activeElement.blur();
   });
 
+  let cargandoEdicion = false;
+
   function editarMovimiento(movimientoId) {
+    if (cargandoEdicion) return; // evita que varios clics seguidos abran el modal varias veces
+    cargandoEdicion = true;
+    document.body.style.cursor = 'progress';
+
     fetch(urlObtenerMovimiento(movimientoId))
-      .then(r => r.json())
+      .then(r => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .finally(() => {
+        cargandoEdicion = false;
+        document.body.style.cursor = '';
+      })
       .then(response => {
         const data = response.movimiento;
         movimientoEditandoId = data.id;
@@ -961,6 +975,9 @@
         if (hayBorrador) {
           mostrarAvisoBorrador(borradorEdicion, infoEdicion.fecha, 'Tienes cambios sin guardar en este cargo');
         }
+      })
+      .catch(() => {
+        Swal.fire('No se pudo abrir', 'No se pudo cargar el cargo. Revisa tu conexión e intenta de nuevo.', 'error');
       });
   }
 
